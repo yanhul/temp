@@ -1,0 +1,2946 @@
+From 1aec7e3e999f313f63a4bcf244a22c35839317e7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:19:03 +0000
+Subject: [PATCH 01/14] fix(repair): verify stamped fingerprints with producer
+ canonical form
+
+Root cause: core.failure_fingerprint emits fingerprint='sha256:<hex>' but
+repair_reconcile required a bare 64-char digest and re-implemented the
+identity hash, so every TARGETED_THEN_FULL evidence bundle was rejected
+as malformed (targeted runner path unusable end to end).
+
+- add verify_failure_fingerprint(): exact field set, schema int, sorted
+  unique lists, status consistent with nodeids, lowercase hex digests,
+  digest recomputed with the producer's canonical encoder
+- reconcile delegates to it (no duplicated hashing logic)
+- returncode must be an exact int 0 (bool False previously passed)
+- non-object command results fail closed as TransitionError
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ core/failure_fingerprint.py | 49 ++++++++++++++++++++++++++++++++++++-
+ core/repair_reconcile.py    | 32 ++++++++----------------
+ 2 files changed, 58 insertions(+), 23 deletions(-)
+
+diff --git a/core/failure_fingerprint.py b/core/failure_fingerprint.py
+index 7c4f6c0..7bfdb22 100644
+--- a/core/failure_fingerprint.py
++++ b/core/failure_fingerprint.py
+@@ -59,4 +59,51 @@ def build_failure_fingerprint(log: str) -> dict[str, Any]:
+     }
+ 
+ 
+-__all__ = ["build_failure_fingerprint"]
++_HEX64_RE = re.compile(r"[0-9a-f]{64}")
++_IDENTITY_KEYS = ("schema", "failed_nodeids", "exception_types", "source_paths")
++
++
++def _sorted_unique_strings(value: Any) -> bool:
++    return (
++        isinstance(value, list)
++        and all(isinstance(item, str) and item for item in value)
++        and value == sorted(set(value))
++    )
++
++
++def verify_failure_fingerprint(fingerprint: Any) -> dict[str, Any]:
++    """Fail-closed structural check of a stamped fingerprint.
++
++    Recomputes the identity digest with the producer's exact canonical form so
++    producer and consumers cannot drift. Passing this check only proves the
++    record is internally consistent; it is never evidence of reproduction,
++    repair or PASS. Raises ValueError on any deviation.
++    """
++    if not isinstance(fingerprint, dict):
++        raise ValueError("fingerprint is not an object")
++    expected_keys = set(_IDENTITY_KEYS) | {"status", "fingerprint", "log_sha256"}
++    if set(fingerprint) != expected_keys:
++        raise ValueError("fingerprint fields are missing or unexpected")
++    schema = fingerprint["schema"]
++    if type(schema) is not int or schema != _SCHEMA:
++        raise ValueError("fingerprint schema is unsupported")
++    for key in ("failed_nodeids", "exception_types", "source_paths"):
++        if not _sorted_unique_strings(fingerprint[key]):
++            raise ValueError(f"fingerprint {key} must be sorted unique non-empty strings")
++    expected_status = "MATCHED" if fingerprint["failed_nodeids"] else "UNKNOWN"
++    if fingerprint["status"] != expected_status:
++        raise ValueError("fingerprint status is inconsistent with failed_nodeids")
++    digest = fingerprint["fingerprint"]
++    if (not isinstance(digest, str) or not digest.startswith("sha256:")
++            or not _HEX64_RE.fullmatch(digest[len("sha256:"):])):
++        raise ValueError("fingerprint digest is malformed")
++    log_digest = fingerprint["log_sha256"]
++    if not isinstance(log_digest, str) or not _HEX64_RE.fullmatch(log_digest):
++        raise ValueError("fingerprint log_sha256 is malformed")
++    identity = {key: fingerprint[key] for key in _IDENTITY_KEYS}
++    if digest != "sha256:" + _canonical_digest(identity):
++        raise ValueError("fingerprint digest mismatch")
++    return fingerprint
++
++
++__all__ = ["build_failure_fingerprint", "verify_failure_fingerprint"]
+diff --git a/core/repair_reconcile.py b/core/repair_reconcile.py
+index f57edbe..8475c2e 100644
+--- a/core/repair_reconcile.py
++++ b/core/repair_reconcile.py
+@@ -7,7 +7,6 @@ records with the exact proposal patch and the trusted test result.
+ from __future__ import annotations
+ 
+ import hashlib
+-import json
+ import os
+ import re
+ from typing import Mapping, Sequence
+@@ -18,6 +17,7 @@ from .effect_authority import (
+     _verify_provider_receipt,
+ )
+ from .evidence import verify_evidence
++from .failure_fingerprint import verify_failure_fingerprint
+ from .mutation import TransitionError, canonical_json
+ 
+ 
+@@ -143,6 +143,8 @@ def reconcile_repair(
+     results = test.get('results')
+     if not isinstance(results, list) or not results:
+         raise TransitionError('trusted test evidence has no command results')
++    if any(not isinstance(result, dict) for result in results):
++        raise TransitionError('trusted test command results are malformed')
+ 
+     full_command = ['python', '-m', 'pytest', '-q']
+     selection = test.get('selection')
+@@ -179,26 +181,10 @@ def reconcile_repair(
+                 raise TransitionError('targeted test selection lacks a MATCHED AIOS fingerprint')
+             if fingerprint.get('failed_nodeids') != nodeids:
+                 raise TransitionError('targeted test nodeids differ from the stamped failure fingerprint')
+-            if not all(isinstance(fingerprint.get(k), str) and len(fingerprint[k]) == 64
+-                       for k in ('fingerprint', 'log_sha256')):
+-                raise TransitionError('targeted test fingerprint digests are malformed')
+-            identity = {
+-                'schema': fingerprint.get('schema'),
+-                'failed_nodeids': fingerprint.get('failed_nodeids'),
+-                'exception_types': fingerprint.get('exception_types'),
+-                'source_paths': fingerprint.get('source_paths'),
+-            }
+-            if (identity['schema'] != 1 or not isinstance(identity['exception_types'], list)
+-                    or not isinstance(identity['source_paths'], list)
+-                    or any(not isinstance(x, str) for x in identity['exception_types'] + identity['source_paths'])
+-                    or identity['exception_types'] != sorted(set(identity['exception_types']))
+-                    or identity['source_paths'] != sorted(set(identity['source_paths']))):
+-                raise TransitionError('targeted test fingerprint identity is malformed')
+-            fingerprint_digest = hashlib.sha256(
+-                json.dumps(identity, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode('utf-8')
+-            ).hexdigest()
+-            if fingerprint.get('fingerprint') != fingerprint_digest:
+-                raise TransitionError('targeted test fingerprint digest mismatch')
++            try:
++                verify_failure_fingerprint(fingerprint)
++            except ValueError as exc:
++                raise TransitionError(f'targeted test fingerprint is invalid: {exc}') from exc
+             for proposal in proposals:
+                 if proposal.get('failure_fingerprint') != fingerprint:
+                     raise TransitionError('proposal failure fingerprint differs from trusted test selection')
+@@ -212,7 +198,9 @@ def reconcile_repair(
+             raise TransitionError('trusted test selection mode is unsupported')
+ 
+     for result in results:
+-        if result.get('returncode') != 0:
++        # bool is an int subclass (False == 0): require an exact int zero.
++        returncode = result.get('returncode')
++        if type(returncode) is not int or returncode != 0:
+             raise TransitionError('trusted test command did not exit successfully')
+     expected_refs = [f"test:{index}:{result['returncode']}" for index, result in enumerate(results)]
+     if test.get('evidence_refs') != expected_refs:
+-- 
+2.43.0
+
+
+From 654cbd6d21794c888ec1232f4dbf1e1d413618e8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:19:03 +0000
+Subject: [PATCH 02/14] test(repair): regressions for fingerprint format, bool
+ returncode, aliasing
+
+- fixture no longer aliases one fingerprint dict across proposals and
+  selection (the unbound-selector test was passing for the wrong reason)
+- tampered-evidence test matches the current fail-closed message
+- dedupe test expects every observed exception type
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ tests/test_failure_fingerprint.py | 44 +++++++++++++++++++++-
+ tests/test_repair_reconcile.py    | 62 +++++++++++++++++++++++++++++--
+ 2 files changed, 100 insertions(+), 6 deletions(-)
+
+diff --git a/tests/test_failure_fingerprint.py b/tests/test_failure_fingerprint.py
+index bc00a75..903dffb 100644
+--- a/tests/test_failure_fingerprint.py
++++ b/tests/test_failure_fingerprint.py
+@@ -1,6 +1,10 @@
+ from __future__ import annotations
+ 
+-from core.failure_fingerprint import build_failure_fingerprint
++import copy
++
++import pytest
++
++from core.failure_fingerprint import build_failure_fingerprint, verify_failure_fingerprint
+ 
+ # AIOS-CONTRACT: parser returns only observed identifiers and hashes
+ # AIOS-REGRESSION: pytest failure nodeids and traceback source paths are retained
+@@ -56,4 +60,40 @@ def test_fingerprint_deduplicates_and_sorts_observations():
+         "tests/test_a.py::test_a",
+         "tests/test_b.py::test_b",
+     ]
+-    assert result["exception_types"] == ["RuntimeError"]
++    # Both summary lines carry an exception; dropping either loses evidence.
++    assert result["exception_types"] == ["AssertionError", "RuntimeError"]
++
++
++def test_fingerprint_extracts_exception_from_short_summary_only_log():
++    result = build_failure_fingerprint("FAILED tests/test_x.py::test_y - KeyError: 'k'\n")
++    assert result["exception_types"] == ["KeyError"]
++
++
++def test_verify_accepts_producer_output_roundtrip():
++    for log in ("FAILED tests/test_x.py::test_y - ValueError: v\n", "no failures recognised"):
++        fp = build_failure_fingerprint(log)
++        assert verify_failure_fingerprint(copy.deepcopy(fp)) == fp
++
++
++@pytest.mark.parametrize("mutate, message", [
++    (lambda fp: fp.update(fingerprint=fp["fingerprint"][7:]), "digest is malformed"),
++    (lambda fp: fp.update(fingerprint="sha256:" + "A" * 64), "digest is malformed"),
++    (lambda fp: fp.update(exception_types=["OtherError"]), "digest mismatch"),
++    (lambda fp: fp.update(status="UNKNOWN"), "status is inconsistent"),
++    (lambda fp: fp.update(schema=True), "schema is unsupported"),
++    (lambda fp: fp.update(log_sha256="0" * 63), "log_sha256 is malformed"),
++    (lambda fp: fp.update(failed_nodeids=["b", "a"]), "sorted unique"),
++    (lambda fp: fp.update(extra="x"), "missing or unexpected"),
++])
++def test_verify_rejects_tampered_or_malformed_fingerprint(mutate, message):
++    fp = build_failure_fingerprint("FAILED tests/test_x.py::test_y - ValueError: v\n")
++    mutate(fp)
++    with pytest.raises(ValueError, match=message):
++        verify_failure_fingerprint(fp)
++
++
++def test_verify_rejects_unknown_status_claiming_match():
++    fp = build_failure_fingerprint("nothing")
++    fp["status"] = "MATCHED"
++    with pytest.raises(ValueError, match="status is inconsistent"):
++        verify_failure_fingerprint(fp)
+diff --git a/tests/test_repair_reconcile.py b/tests/test_repair_reconcile.py
+index cf3476a..f6d1a4d 100644
+--- a/tests/test_repair_reconcile.py
++++ b/tests/test_repair_reconcile.py
+@@ -1,6 +1,7 @@
+ """Regression tests for authority -> patch -> receipt -> tests -> reconcile repair lineage."""
+ from __future__ import annotations
+ 
++import copy
+ import json
+ import os
+ import subprocess
+@@ -128,7 +129,7 @@ def test_repair_reconcile_rejects_changed_proposal_after_receipt(tmp_path, monke
+ def test_repair_reconcile_rejects_tampered_test_evidence(tmp_path, monkeypatch):
+     aios, kwargs, _ = _case(tmp_path, monkeypatch)
+     kwargs["test"]["results"][0]["returncode"] = 1
+-    with pytest.raises(TransitionError, match="test command is not trusted"):
++    with pytest.raises(TransitionError, match="trusted test command did not exit successfully"):
+         reconcile_repair(aios, **kwargs)
+ 
+ 
+@@ -136,14 +137,16 @@ def _attach_targeted_test_evidence(kwargs):
+     fingerprint = build_failure_fingerprint(
+         "FAILED tests/test_repaired.py::test_repaired_value - AssertionError: original failure\n"
+     )
++    # Independent copies: production artifacts are JSON round-tripped, so a
++    # proposal and the trusted selection never share one mutable object.
+     for proposal in kwargs["proposals"]:
+-        proposal["failure_fingerprint"] = fingerprint
+-    nodeids = fingerprint["failed_nodeids"]
++        proposal["failure_fingerprint"] = copy.deepcopy(fingerprint)
++    nodeids = list(fingerprint["failed_nodeids"])
+     kwargs["test"]["selection"] = {
+         "mode": "TARGETED_THEN_FULL",
+         "nodeids": nodeids,
+         "reason": "exact_aios_stamped_failed_nodeids",
+-        "fingerprint": fingerprint,
++        "fingerprint": copy.deepcopy(fingerprint),
+     }
+     kwargs["test"]["results"] = [
+         {"phase": "TARGETED", "command": ["python", "-m", "pytest", "-q", *nodeids], "returncode": 0},
+@@ -196,3 +199,54 @@ def test_repair_reconcile_accepts_explicit_full_suite_fallback(tmp_path, monkeyp
+     result = reconcile_repair(aios, **kwargs)
+ 
+     assert result["status"] == "RECONCILED"
++
++
++# AIOS-REGRESSION: producer emits "sha256:<hex>" fingerprints; reconcile used to
++# require bare 64-char digests, so every TARGETED_THEN_FULL run was rejected.
++def test_repair_reconcile_accepts_producer_fingerprint_format(tmp_path, monkeypatch):
++    aios, kwargs, _ = _case(tmp_path, monkeypatch)
++    _attach_targeted_test_evidence(kwargs)
++    assert kwargs["test"]["selection"]["fingerprint"]["fingerprint"].startswith("sha256:")
++    assert reconcile_repair(aios, **kwargs)["status"] == "RECONCILED"
++
++
++def _restamp_fingerprint(kwargs, mutate):
++    fingerprint = copy.deepcopy(kwargs["test"]["selection"]["fingerprint"])
++    mutate(fingerprint)
++    kwargs["test"]["selection"]["fingerprint"] = fingerprint
++    for proposal in kwargs["proposals"]:
++        proposal["failure_fingerprint"] = copy.deepcopy(fingerprint)
++    kwargs["test"]["digest"] = compute_test_evidence_digest(kwargs["test"])
++
++
++def test_repair_reconcile_rejects_bare_hex_fingerprint(tmp_path, monkeypatch):
++    aios, kwargs, _ = _case(tmp_path, monkeypatch)
++    _attach_targeted_test_evidence(kwargs)
++    _restamp_fingerprint(kwargs, lambda fp: fp.update(fingerprint=fp["fingerprint"][len("sha256:"):]))
++    with pytest.raises(TransitionError, match="fingerprint digest is malformed"):
++        reconcile_repair(aios, **kwargs)
++
++
++def test_repair_reconcile_rejects_fingerprint_identity_not_matching_digest(tmp_path, monkeypatch):
++    aios, kwargs, _ = _case(tmp_path, monkeypatch)
++    _attach_targeted_test_evidence(kwargs)
++    _restamp_fingerprint(kwargs, lambda fp: fp.update(exception_types=["RuntimeError"]))
++    with pytest.raises(TransitionError, match="fingerprint digest mismatch"):
++        reconcile_repair(aios, **kwargs)
++
++
++def test_repair_reconcile_rejects_boolean_false_returncode(tmp_path, monkeypatch):
++    aios, kwargs, _ = _case(tmp_path, monkeypatch)
++    kwargs["test"]["results"][0]["returncode"] = False
++    kwargs["test"]["evidence_refs"] = ["test:0:False"]
++    kwargs["test"]["digest"] = compute_test_evidence_digest(kwargs["test"])
++    with pytest.raises(TransitionError, match="did not exit successfully"):
++        reconcile_repair(aios, **kwargs)
++
++
++def test_repair_reconcile_rejects_non_object_command_result(tmp_path, monkeypatch):
++    aios, kwargs, _ = _case(tmp_path, monkeypatch)
++    kwargs["test"]["results"] = ["python -m pytest -q"]
++    kwargs["test"]["digest"] = compute_test_evidence_digest(kwargs["test"])
++    with pytest.raises(TransitionError, match="command results are malformed"):
++        reconcile_repair(aios, **kwargs)
+-- 
+2.43.0
+
+
+From 8e9db579951cb546fa7fb1701480737aa6f4a7cc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:21:22 +0000
+Subject: [PATCH 03/14] chore: ignore Python bytecode so test runs cannot stage
+ it
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ .gitignore | 2 ++
+ 1 file changed, 2 insertions(+)
+ create mode 100644 .gitignore
+
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..43ae0e2
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,2 @@
++__pycache__/
++*.py[cod]
+-- 
+2.43.0
+
+
+From eed31ea0731da907600226d9d9f0150049647611 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:21:22 +0000
+Subject: [PATCH 04/14] feat(ci): failure fingerprint triage grouped by
+ exception and root frame
+
+scripts/ci_failure_triage.py groups pytest failures by
+(exception type, root project frame file:line). Root frame = deepest
+core/scripts/... frame; falls back to the deepest test frame; missing
+traceback => UNKNOWN and never merged. Supports pytest long/short and
+native tracebacks plus summary-only logs and collection errors.
+
+--run-targeted reruns only validated node ids (shared is_safe_nodeid
+allowlist, traversal/option-injection rejected, max 50). Output is
+DIAGNOSTIC_ONLY: never PASS evidence; the full suite stays mandatory.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ core/targeted_test_selection.py |   9 +-
+ scripts/ci_failure_triage.py    | 225 ++++++++++++++++++++++++++++++++
+ tests/test_ci_failure_triage.py | 109 ++++++++++++++++
+ 3 files changed, 342 insertions(+), 1 deletion(-)
+ create mode 100644 scripts/ci_failure_triage.py
+ create mode 100644 tests/test_ci_failure_triage.py
+
+diff --git a/core/targeted_test_selection.py b/core/targeted_test_selection.py
+index 0361c9a..5b36930 100644
+--- a/core/targeted_test_selection.py
++++ b/core/targeted_test_selection.py
+@@ -17,6 +17,13 @@ _NODEID_RE = re.compile(
+ )
+ 
+ 
++def is_safe_nodeid(nodeid: Any) -> bool:
++    """Syntactic allowlist for a relative pytest node id (no path traversal)."""
++    if not isinstance(nodeid, str) or not _NODEID_RE.fullmatch(nodeid):
++        return False
++    return ".." not in Path(nodeid.split("::", 1)[0]).parts
++
++
+ def select_pytest_targets(fingerprint: Any, test_root: Path) -> dict[str, Any]:
+     """Return a safe targeted command or an explicit full-suite fallback."""
+     fallback = {
+@@ -68,4 +75,4 @@ def select_pytest_targets(fingerprint: Any, test_root: Path) -> dict[str, Any]:
+     }
+ 
+ 
+-__all__ = ["FULL_PYTEST_COMMAND", "select_pytest_targets"]
++__all__ = ["FULL_PYTEST_COMMAND", "is_safe_nodeid", "select_pytest_targets"]
+diff --git a/scripts/ci_failure_triage.py b/scripts/ci_failure_triage.py
+new file mode 100644
+index 0000000..250c88b
+--- /dev/null
++++ b/scripts/ci_failure_triage.py
+@@ -0,0 +1,225 @@
++#!/usr/bin/env python3
++"""Group pytest failures by root cause and rerun only the failed node IDs.
++
++Diagnostic tooling only. A grouping is a routing hint, and a targeted rerun
++never changes the original CI verdict: targeted PASS is not repair evidence
++and must always be followed by the full suite (see core.repair_reconcile).
++
++Failure Fingerprint key = (exception type, root project frame file:line).
++The root project frame is the deepest traceback frame under core/ or
++scripts/ (where the exception was raised in product code). When no product
++frame exists the deepest test frame is used, so unrelated assertion
++failures in different tests are never merged.
++"""
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++import re
++import subprocess
++import sys
++from collections import defaultdict
++from pathlib import Path
++from typing import Any
++
++ROOT = Path(__file__).resolve().parents[1]
++if str(ROOT) not in sys.path:
++    sys.path.insert(0, str(ROOT))
++
++from core.targeted_test_selection import FULL_PYTEST_COMMAND, is_safe_nodeid  # noqa: E402
++
++SCHEMA = "aios.ci-failure-triage/v1"
++MAX_TARGETED = 50
++_RESULT_RE = re.compile(r"^(FAILED|ERROR)\s+(\S+?)(?:\s+-\s+(.*))?$")
++_HEADING_RE = re.compile(r"^_{3,}\s+(?:ERROR (?:at \w+ of|collecting) )?(.*?)\s+_{3,}\s*$")
++_SECTION_END_RE = re.compile(r"^={3,}")
++# pytest long/short tb:  core/x.py:12: in fn     |   core/x.py:12: ValueError
++_PYTEST_FRAME_RE = re.compile(r"^\s*([A-Za-z0-9_./\\-]+\.py):(\d+):(?:\s+in\s+([A-Za-z0-9_<>.]+))?")
++# native tb:  File "/abs/core/x.py", line 12, in fn
++_NATIVE_FRAME_RE = re.compile(r"""^\s*File ["']([^"']+\.py)["'], line (\d+)(?:, in ([A-Za-z0-9_<>.]+))?""")
++_EXC_RE = re.compile(r"^E\s+([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Failure|Exit|Interrupt|Warning))\b")
++_SUMMARY_EXC_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Failure|Exit|Interrupt|Warning))\b")
++_PROJECT_PREFIXES = ("core/", "scripts/", "adapters/", "capabilities/", "cli/", "models/", "policies/", "projects/")
++
++
++def _repo_relative(path: str) -> str:
++    path = path.replace("\\", "/")
++    for anchor in ("tests/", *_PROJECT_PREFIXES):
++        idx = path.find("/" + anchor)
++        if path.startswith(anchor):
++            return path
++        if idx >= 0:
++            return path[idx + 1:]
++    return path
++
++
++def _frames(section: list[str]) -> list[dict[str, Any]]:
++    frames = []
++    for line in section:
++        match = _PYTEST_FRAME_RE.match(line) or _NATIVE_FRAME_RE.match(line)
++        if match:
++            frames.append({
++                "file": _repo_relative(match.group(1)),
++                "line": int(match.group(2)),
++                "function": match.group(3) or "?",
++            })
++    return frames
++
++
++def _root_frame(frames: list[dict[str, Any]], nodeid: str) -> dict[str, Any]:
++    project = [f for f in frames if f["file"].startswith(_PROJECT_PREFIXES)]
++    if project:
++        return {**project[-1], "kind": "project"}
++    tests = [f for f in frames if f["file"].startswith(("tests/", "test/"))]
++    if tests:
++        return {**tests[-1], "kind": "test"}
++    # No traceback available: never merge across tests on missing data.
++    return {"file": nodeid, "line": 0, "function": "?", "kind": "UNKNOWN"}
++
++
++def _exception_type(section: list[str], summary_detail: str | None) -> str:
++    for line in reversed(section):
++        match = _EXC_RE.match(line.strip())
++        if match:
++            return match.group(1).rsplit(".", 1)[-1]
++    if summary_detail:
++        match = _SUMMARY_EXC_RE.match(summary_detail.strip())
++        if match:
++            return match.group(1).rsplit(".", 1)[-1]
++    return "UNKNOWN"
++
++
++def _sections(lines: list[str]) -> dict[str, list[str]]:
++    sections: dict[str, list[str]] = {}
++    current: str | None = None
++    for line in lines:
++        heading = _HEADING_RE.match(line)
++        if heading:
++            current = heading.group(1).strip()
++            sections.setdefault(current, [])
++            continue
++        if _SECTION_END_RE.match(line):
++            current = None
++            continue
++        if current is not None:
++            sections[current].append(line)
++    return sections
++
++
++def _section_for(nodeid: str, sections: dict[str, list[str]]) -> list[str]:
++    path, _, rest = nodeid.partition("::")
++    candidates = [nodeid, rest, rest.replace("::", "."), rest.rsplit("::", 1)[-1], path]
++    for key in candidates:
++        if key and key in sections:
++            return sections[key]
++    return []
++
++
++def parse_failures(log: str) -> dict[str, Any]:
++    if not isinstance(log, str):
++        raise TypeError("pytest log must be text")
++    lines = log.splitlines()
++    observed: dict[str, tuple[str, str | None]] = {}
++    for raw in lines:
++        match = _RESULT_RE.match(raw.strip())
++        if match and match.group(2).replace("\\", "/").startswith(("tests/", "test/")):
++            observed.setdefault(match.group(2).replace("\\", "/"), (match.group(1), match.group(3)))
++    sections = _sections(lines)
++
++    grouped: dict[str, list[str]] = defaultdict(list)
++    details: dict[str, dict[str, Any]] = {}
++    for nodeid in sorted(observed):
++        outcome, summary_detail = observed[nodeid]
++        section = _section_for(nodeid, sections)
++        exception = _exception_type(section, summary_detail)
++        root = _root_frame(_frames(section), nodeid)
++        key = {"exception": exception, "root_frame": f"{root['file']}:{root['line']}"}
++        digest = hashlib.sha256(
++            json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")
++        ).hexdigest()
++        fingerprint = "sha256:" + digest
++        grouped[fingerprint].append(nodeid)
++        details[fingerprint] = {"exception_type": exception, "root_frame": root, "outcome": outcome}
++
++    groups = []
++    for fingerprint, nodeids in sorted(grouped.items(), key=lambda kv: (-len(kv[1]), kv[0])):
++        info = details[fingerprint]
++        groups.append({
++            "fingerprint": fingerprint,
++            "exception_type": info["exception_type"],
++            "root_frame": info["root_frame"],
++            "status": "MATCHED" if info["root_frame"]["kind"] != "UNKNOWN"
++                      and info["exception_type"] != "UNKNOWN" else "UNKNOWN",
++            "tests": nodeids,
++            "test_files": sorted({node.split("::", 1)[0] for node in nodeids}),
++        })
++    return {
++        "schema": SCHEMA,
++        "failed_count": len(observed),
++        "group_count": len(groups),
++        "groups": groups,
++        "log_sha256": hashlib.sha256(log.encode("utf-8")).hexdigest(),
++        "authority": "DIAGNOSTIC_ONLY",
++    }
++
++
++def targeted_nodeids(report: dict[str, Any]) -> list[str]:
++    """Validated, deduplicated node IDs; raises ValueError (fail closed)."""
++    if not isinstance(report, dict) or report.get("schema") != SCHEMA or not isinstance(report.get("groups"), list):
++        raise ValueError("unsupported failure triage report schema")
++    nodeids: set[str] = set()
++    for group in report["groups"]:
++        tests = group.get("tests") if isinstance(group, dict) else None
++        if not isinstance(tests, list):
++            raise ValueError("failure triage group has no test list")
++        for nodeid in tests:
++            if not isinstance(nodeid, str) or not is_safe_nodeid(nodeid):
++                raise ValueError(f"refusing unsafe pytest node id: {nodeid!r}")
++            nodeids.add(nodeid)
++    if len(nodeids) > MAX_TARGETED:
++        raise ValueError(f"too many failed node ids for a targeted rerun ({len(nodeids)} > {MAX_TARGETED})")
++    return sorted(nodeids)
++
++
++def run_targeted(report: dict[str, Any], *, python: str = sys.executable) -> int:
++    nodeids = targeted_nodeids(report)
++    if not nodeids:
++        print("NO_TARGETED_TESTS (targeted rerun is not evidence; run the full suite)")
++        return 0
++    print("TARGETED_NODEIDS " + json.dumps(nodeids), flush=True)
++    command = [python, *FULL_PYTEST_COMMAND[1:], "--tb=short", *nodeids]
++    return subprocess.run(command, check=False).returncode
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    parser.add_argument("log", nargs="?", help="pytest log to fingerprint")
++    parser.add_argument("--output", help="write JSON report to this path")
++    parser.add_argument("--input", help="existing JSON report for --run-targeted")
++    parser.add_argument("--run-targeted", action="store_true",
++                        help="rerun only failed node IDs; never overrides the original CI verdict")
++    parser.add_argument("--summary", action="store_true", help="print one line per group instead of JSON")
++    args = parser.parse_args(argv)
++    if args.run_targeted:
++        if not args.input:
++            parser.error("--run-targeted requires --input")
++        return run_targeted(json.loads(Path(args.input).read_text(encoding="utf-8")))
++    if not args.log:
++        parser.error("a pytest log is required unless --run-targeted is used")
++    report = parse_failures(Path(args.log).read_text(encoding="utf-8", errors="replace"))
++    rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
++    if args.output:
++        Path(args.output).write_text(rendered, encoding="utf-8")
++    if args.summary:
++        for group in report["groups"]:
++            frame = group["root_frame"]
++            print(f"{group['fingerprint'][7:19]} {group['status']:7} {len(group['tests']):3} "
++                  f"{group['exception_type']} @ {frame['file']}:{frame['line']} ({frame['function']})")
++    else:
++        print(rendered, end="")
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tests/test_ci_failure_triage.py b/tests/test_ci_failure_triage.py
+new file mode 100644
+index 0000000..214cc19
+--- /dev/null
++++ b/tests/test_ci_failure_triage.py
+@@ -0,0 +1,109 @@
++from __future__ import annotations
++
++import pytest
++
++from core.targeted_test_selection import is_safe_nodeid
++from scripts.ci_failure_triage import SCHEMA, parse_failures, targeted_nodeids
++
++# AIOS-CONTRACT: triage groups are DIAGNOSTIC_ONLY; never PASS/repair evidence
++# AIOS-REGRESSION: shared raise site groups; unrelated test assertions do not merge
++
++SHARED_ROOT = """=================================== FAILURES ===================================
++___________________ test_alpha ___________________
++tests/test_alpha.py:10: in test_alpha
++    verify()
++core/blackbox_contract.py:559: in verify_inventory
++    raise ContractError("inventory mismatch")
++E   core.blackbox_contract.ContractError: inventory mismatch
++___________________ test_beta ____________________
++  File "/home/runner/work/AIOS/AIOS/tests/test_beta.py", line 22, in test_beta
++  File "/home/runner/work/AIOS/AIOS/core/blackbox_contract.py", line 559, in verify_inventory
++E   core.blackbox_contract.ContractError: different manifest text
++___________________ test_gamma ___________________
++tests/test_gamma.py:5: in test_gamma
++    assert 1 == 2
++E   AssertionError: assert 1 == 2
++___________________ test_delta ___________________
++tests/test_delta.py:7: in test_delta
++    assert 3 == 4
++E   AssertionError: assert 3 == 4
++=========================== short test summary info ============================
++FAILED tests/test_alpha.py::test_alpha - core.blackbox_contract.ContractError: inventory mismatch
++FAILED tests/test_beta.py::test_beta - core.blackbox_contract.ContractError: different manifest text
++FAILED tests/test_gamma.py::test_gamma - AssertionError: assert 1 == 2
++FAILED tests/test_delta.py::test_delta - AssertionError: assert 3 == 4
++FAILED tests/test_delta.py::test_delta - AssertionError: assert 3 == 4
++"""
++
++
++def test_shared_root_frame_groups_and_unrelated_assertions_stay_separate():
++    report = parse_failures(SHARED_ROOT)
++    assert report["schema"] == SCHEMA
++    assert report["authority"] == "DIAGNOSTIC_ONLY"
++    assert report["failed_count"] == 4
++    assert report["group_count"] == 3
++    shared = report["groups"][0]
++    assert shared["tests"] == ["tests/test_alpha.py::test_alpha", "tests/test_beta.py::test_beta"]
++    assert shared["exception_type"] == "ContractError"
++    assert shared["root_frame"] == {"file": "core/blackbox_contract.py", "line": 559,
++                                    "function": "verify_inventory", "kind": "project"}
++    singles = sorted(g["root_frame"]["file"] for g in report["groups"][1:])
++    assert singles == ["tests/test_delta.py", "tests/test_gamma.py"]
++
++
++def test_same_frame_different_exception_type_stays_separate():
++    log = """___ test_a ___
++core/x.py:3: in f
++E   ValueError: a
++___ test_b ___
++core/x.py:3: in f
++E   KeyError: b
++FAILED tests/test_a.py::test_a
++FAILED tests/test_b.py::test_b
++"""
++    assert parse_failures(log)["group_count"] == 2
++
++
++def test_missing_traceback_is_unknown_and_never_merged():
++    log = "FAILED tests/test_a.py::test_a\nFAILED tests/test_b.py::test_b\n"
++    report = parse_failures(log)
++    assert report["group_count"] == 2
++    assert {g["status"] for g in report["groups"]} == {"UNKNOWN"}
++
++
++def test_summary_exception_used_when_section_missing_and_collection_errors_kept():
++    log = ("ERROR tests/test_c.py - ModuleNotFoundError: No module named 'zz'\n"
++           "FAILED tests/test_a.py::TestX::test_y[1-2] - RuntimeError: boom\n")
++    report = parse_failures(log)
++    types = {g["tests"][0]: g["exception_type"] for g in report["groups"]}
++    assert types == {"tests/test_c.py": "ModuleNotFoundError",
++                     "tests/test_a.py::TestX::test_y[1-2]": "RuntimeError"}
++
++
++def test_no_failures_produces_empty_groups():
++    report = parse_failures("3 passed in 0.2s")
++    assert report["failed_count"] == 0 and report["groups"] == []
++
++
++@pytest.mark.parametrize("bad", [
++    "../tests/test_a.py::t", "tests/../core/x.py", "/abs/tests/test_a.py",
++    "tests/test_a.py::t; rm -rf /", "tests/test_a.py::t\n", "-p evil", 5,
++])
++def test_targeted_rerun_refuses_unsafe_nodeids(bad):
++    report = {"schema": SCHEMA, "groups": [{"tests": [bad]}]}
++    with pytest.raises(ValueError):
++        targeted_nodeids(report)
++    assert not is_safe_nodeid(bad)
++
++
++def test_targeted_rerun_rejects_wrong_schema_and_caps_size():
++    with pytest.raises(ValueError, match="schema"):
++        targeted_nodeids({"schema": "other", "groups": []})
++    many = {"schema": SCHEMA, "groups": [{"tests": [f"tests/test_a.py::t{i}" for i in range(51)]}]}
++    with pytest.raises(ValueError, match="too many"):
++        targeted_nodeids(many)
++
++
++def test_targeted_nodeids_dedupe_and_sort_across_groups():
++    report = parse_failures(SHARED_ROOT)
++    assert targeted_nodeids(report) == sorted({t for g in report["groups"] for t in g["tests"]})
+-- 
+2.43.0
+
+
+From 2824cdb0d535363fef90e87dfa8eef585c8b5b3a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:22:03 +0000
+Subject: [PATCH 05/14] fix(timers): reject boolean generation in completion
+ replay
+
+generation True == 1 satisfied completion lineage on WAL replay; claims
+already rejected bool. Completion now requires an exact int generation.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ core/durable_timers.py       |  4 +++-
+ tests/test_durable_timers.py | 15 +++++++++++++++
+ 2 files changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/core/durable_timers.py b/core/durable_timers.py
+index d71f353..fd07c0c 100644
+--- a/core/durable_timers.py
++++ b/core/durable_timers.py
+@@ -128,7 +128,9 @@ def _project_timer(records, timer_id: str) -> TimerState | None:
+         elif transition == "TIMER_COMPLETED":
+             if state.status != "CLAIMED" or claim is None:
+                 raise DurableTimerError("timer completion has no active claim")
+-            if (payload.get("generation") != generation or payload.get("claim_id") != claim.claim_id
++            completion_generation = payload.get("generation")
++            if (type(completion_generation) is not int or completion_generation != generation
++                    or payload.get("claim_id") != claim.claim_id
+                     or payload.get("worker_id") != claim.worker_id):
+                 raise DurableTimerError("timer completion claim lineage mismatch")
+             completed_at = _time(payload.get("completed_at"), "completed_at")
+diff --git a/tests/test_durable_timers.py b/tests/test_durable_timers.py
+index cbd524f..77af638 100644
+--- a/tests/test_durable_timers.py
++++ b/tests/test_durable_timers.py
+@@ -156,3 +156,18 @@ def test_timer_replays_after_new_queue_instance(tmp_path):
+ 
+     restarted = _queue(tmp_path)
+     assert restarted.get("timer-1").claim == first
++
++
++# AIOS-REGRESSION: bool is an int subclass; a WAL completion record carrying
++# generation=True must not satisfy lineage for generation 1 on replay.
++def test_replay_rejects_boolean_completion_generation(tmp_path):
++    queue = _queue(tmp_path)
++    _schedule(queue)
++    claim = queue.claim_due(timer_id="timer-1", worker_id="worker-a", now=100.0, lease_seconds=5.0)
++    assert claim is not None and claim.generation == 1
++    queue.wal.append(transition="TIMER_COMPLETED", payload={
++        "timer_id": "timer-1", "generation": True, "worker_id": "worker-a",
++        "claim_id": claim.claim_id, "completed_at": 101.0, "completion_ref": "forged",
++    })
++    with pytest.raises(DurableTimerError, match="completion claim lineage mismatch"):
++        DurableTimerQueue(str(tmp_path / "timers.wal.jsonl")).get("timer-1")
+-- 
+2.43.0
+
+
+From ba3bb3ecfe1af287478b22f663850842b5091508 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:22:15 +0000
+Subject: [PATCH 06/14] docs(audit): record executed local evidence and
+ fingerprint root causes
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md | 31 ++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+
+diff --git a/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md b/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
+index d0162d1..d43388a 100644
+--- a/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
++++ b/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
+@@ -371,3 +371,34 @@ attempt remains unresolved and is not represented as reconciled.
+ 
+ **Status:** source and regression test committed; not executed. No CI run or
+ runtime PASS is claimed.
++
++
++## 16. Local execution evidence and targeted-runner reconciliation fix (2026-12-09)
++
++Executed locally (Linux, CPython 3.13, pytest 9.1, pinned harness-gateway
++ec6a2b5 for HARNESS_GATEWAY_CLI). This is a developer-environment run, not a
++CI pipeline result and not OS-sandbox evidence.
++
++- Baseline at bc72e63: 5 failed / 955 passed / 20 skipped.
++- Root causes:
++  1. Producer/consumer format drift: `build_failure_fingerprint` emits
++     `sha256:<hex>`; `reconcile_repair` required a bare 64-char digest, so
++     every TARGETED_THEN_FULL bundle was rejected (fail-closed, but the
++     targeted path could never reconcile). Fixed by a shared
++     `verify_failure_fingerprint` that recomputes the producer's digest.
++  2. Stale tests after 6db0a9b / c9910f7 message and parser changes; one
++     fixture aliased a single fingerprint dict across proposal and selection,
++     so the unbound-selector test passed for the wrong reason.
++- Hardening found during the fix: `returncode=False` and completion
++  `generation=True` passed integer equality checks; both now require exact
++  ints.
++- After fixes: full suite 0 failed (see report for exact counts/commit).
++- Section 12 statement "targeted test selection is not yet implemented" is
++  superseded: selection + reconciliation exist and are now exercised by
++  executed tests. Targeted PASS is still never terminal; full suite remains
++  mandatory.
++
++Still open (unchanged, not resolved by this work): scheduler/wake loop,
++timer-to-worker dispatch, outbox, FreeHand sandbox evidence, F7 trust anchor
++and key custody. Bool-vs-int equality on persisted `attempt` fields in
++gateway_effect_adapter/effect_authority/runtime is unaudited.
+-- 
+2.43.0
+
+
+From baf883351c17c9d8438e7663f1f6124f3e5309c3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:35:04 +0000
+Subject: [PATCH 07/14] fix(authority): exact-type attempt, fence and
+ execution-fence checks
+
+Python equality let look-alikes satisfy lineage: True == 1, 2.0 == 2,
+1 in (True, False). Confirmed bypasses (each now has a failing-first test):
+- gateway BEGIN_EFFECT: attempt_number True/1.0 accepted; replayed=1 with
+  execute_allowed=True was treated as a fresh executable attempt
+- gateway retry: ticket attempts / history attempt_number / fence accepted
+  bool/float; retry response attempt_number 2.0 and fence 2.0/True
+  accepted (a float fence was then committed and broke later reloads)
+- persisted effect: try_operation_binding.attempt True and float
+  max_attempts accepted by _validate_persisted_effect
+- runtime retry_authorization.attempt 2.0 accepted
+- reconcile effect/proposal attempt True/float/0 accepted
+
+Adds core.exact_types (is_exact_int, exact_int_equal, exact_equal,
+is_exact_bool). Retry-authorization and RetryPermit field bindings now
+compare value and concrete type.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ core/effect_authority.py       | 18 +++++++++++-------
+ core/exact_types.py            | 32 ++++++++++++++++++++++++++++++++
+ core/gateway_effect_adapter.py | 27 ++++++++++++++++-----------
+ core/repair_reconcile.py       |  4 +++-
+ core/runtime.py                |  3 ++-
+ 5 files changed, 64 insertions(+), 20 deletions(-)
+ create mode 100644 core/exact_types.py
+
+diff --git a/core/effect_authority.py b/core/effect_authority.py
+index 6b7ddd0..cda92d1 100644
+--- a/core/effect_authority.py
++++ b/core/effect_authority.py
+@@ -27,6 +27,7 @@ from collections.abc import Mapping
+ from .authority import authorize, load_contract, load_permit
+ from .contract import verify_permit
+ from .evidence import EvidenceRecord, verify_evidence
++from .exact_types import exact_equal, exact_int_equal, is_exact_int
+ from .mutation import TransitionError, canonical_json
+ from .authority_store import commit_authority_batch as commit_batch, recover_authority_store as recover_pending
+ from . import provider_ed25519 as _ed
+@@ -86,7 +87,7 @@ def _validate_persisted_effect(aios_dir, effect):
+         effect["actor"], effect["effect_type"])
+     if effect["policy_digest"] != contract["policy_digest"]:
+         raise TransitionError("effect policy digest differs from authorized contract")
+-    if effect["max_attempts"] != contract["max_attempts"]:
++    if not exact_int_equal(effect["max_attempts"], contract["max_attempts"]):
+         raise TransitionError("effect attempt budget differs from authorized contract")
+     # Gateway metadata is an indivisible, persisted attempt binding. Legacy
+     # non-Gateway effects remain valid, but a partial Gateway binding fails closed.
+@@ -108,7 +109,7 @@ def _validate_persisted_effect(aios_dir, effect):
+         if (effect.get("provider") != "try.repair"
+                 or operation_binding.get("request_id") != effect.get("attempt_id")
+                 or operation_binding.get("sha") != effect.get("target_sha")
+-                or operation_binding.get("attempt") != effect.get("attempt")
++                or not exact_int_equal(operation_binding.get("attempt"), effect.get("attempt"))
+                 or not isinstance(operation_binding.get("request_digest"), str)
+                 or not re.fullmatch(r"[0-9a-f]{64}", operation_binding["request_digest"])
+                 or not isinstance(operation_binding.get("repository"), str)
+@@ -402,8 +403,11 @@ def gateway_retry_dispatch(aios_dir, effect_id, actor, provider, gateway_attempt
+         "next_attempt_number": attempt, "next_attempt_id": gateway_fields["gateway_attempt_id"],
+         "next_fence": gateway_fields["attempt_fence"],
+     }
++    if not is_exact_int(gateway_fields["attempt_fence"], minimum=1):
++        raise TransitionError("Gateway retry fence must be an exact positive integer")
+     for key, value in expected.items():
+-        if retry_permit.get(key) != value:
++        # Exact type: a bool/float counter must not satisfy an int binding.
++        if not exact_equal(retry_permit.get(key), value):
+             raise TransitionError(f"Gateway retry permit {key} binding mismatch")
+     if (gateway_attempt.get("effect_id") != effect_id
+             or gateway_attempt.get("ticket_id") != retry_permit.get("ticket_id")
+@@ -414,9 +418,9 @@ def gateway_retry_dispatch(aios_dir, effect_id, actor, provider, gateway_attempt
+         raise TransitionError("Gateway retry response effect/contract/authority/actor/ticket binding mismatch")
+     if gateway_attempt.get("retry_permit_id") != permit_id:
+         raise TransitionError("Gateway retry response permit binding mismatch")
+-    if gateway_attempt.get("attempt_number") != attempt:
++    if not exact_int_equal(gateway_attempt.get("attempt_number"), attempt):
+         raise TransitionError("Gateway retry response attempt number mismatch")
+-    if gateway_fields["attempt_fence"] != int(current["attempt_fence"]) + 1:
++    if not exact_int_equal(gateway_fields["attempt_fence"], current["attempt_fence"] + 1):
+         raise TransitionError("Gateway retry fence did not increase by exactly one")
+     if gateway_fields["target_sha"] != current.get("target_sha"):
+         raise TransitionError("Gateway retry target SHA mismatch")
+@@ -736,7 +740,7 @@ def _verify_retry_authorization(aios_dir, supplied, current, actor, attempt, att
+                        ("previous_attempt_id", current.get("attempt_id")),
+                        ("unknown_reason", current.get("unknown_reason")),
+                        ("effect_state_digest", _effect_state_digest(current))):
+-        if record.get(key) != value:
++        if not exact_equal(record.get(key), value):
+             raise TransitionError(f"retry authorization {key} binding mismatch")
+     t = _now(now)
+     if not _is_finite_number(record["issued_at"]) or not _is_finite_number(record["expires_at"]):
+@@ -747,7 +751,7 @@ def _verify_retry_authorization(aios_dir, supplied, current, actor, attempt, att
+         raise TransitionError("retry authorization is issued in the future")
+     if isinstance(supplied, dict):
+         for key in supplied:
+-            if key not in record or supplied[key] != record[key]:
++            if key not in record or not exact_equal(supplied[key], record[key]):
+                 raise TransitionError(f"supplied retry authorization differs from issued record: {key}")
+     return rel, record
+ 
+diff --git a/core/exact_types.py b/core/exact_types.py
+new file mode 100644
+index 0000000..e4b4b27
+--- /dev/null
++++ b/core/exact_types.py
+@@ -0,0 +1,32 @@
++"""Exact-type comparisons for authority-bearing counters.
++
++Python treats ``True == 1``, ``False == 0`` and ``2.0 == 2`` as equal, and
++``1 in (True, False)`` as true. Attempt numbers, fences and generations are
++authority lineage: a bool or float that merely compares equal must fail
++closed instead of being accepted as the counter it imitates.
++"""
++from __future__ import annotations
++
++from typing import Any
++
++
++def is_exact_int(value: Any, *, minimum: int | None = None) -> bool:
++    """True only for a real ``int`` (never bool/float/str) at/above minimum."""
++    return type(value) is int and (minimum is None or value >= minimum)
++
++
++def exact_int_equal(left: Any, right: Any) -> bool:
++    """Both sides real ``int`` and numerically equal."""
++    return type(left) is int and type(right) is int and left == right
++
++
++def exact_equal(left: Any, right: Any) -> bool:
++    """Equal value and identical concrete type (str/int/bool/None)."""
++    return type(left) is type(right) and left == right
++
++
++def is_exact_bool(value: Any) -> bool:
++    return type(value) is bool
++
++
++__all__ = ["is_exact_int", "exact_int_equal", "exact_equal", "is_exact_bool"]
+diff --git a/core/gateway_effect_adapter.py b/core/gateway_effect_adapter.py
+index 4fa24a2..33c2c49 100644
+--- a/core/gateway_effect_adapter.py
++++ b/core/gateway_effect_adapter.py
+@@ -18,6 +18,7 @@ import time
+ from collections.abc import Mapping
+ from pathlib import Path
+ 
++from .exact_types import exact_int_equal, is_exact_bool, is_exact_int
+ from .attestation import verify_attestation
+ from .authority import authorize, load_attestation, load_contract, load_permit
+ from .contract import verify_permit
+@@ -122,7 +123,7 @@ def build_gateway_effect_contract(
+     stored_permit_id = _required_text(current_effect.get("permit_id"), "persisted effect.permit_id")
+     stored_actor = _required_text(current_effect.get("actor"), "persisted effect.actor")
+     stored_action = _required_text(current_effect.get("effect_type"), "persisted effect.effect_type")
+-    if current_effect.get("state") != "PLANNED" or current_effect.get("attempt") != 0:
++    if current_effect.get("state") != "PLANNED" or not exact_int_equal(current_effect.get("attempt"), 0):
+         raise ValueError("Gateway ticket creation requires a PLANNED effect with attempt=0")
+     if effect_id != stored_effect_id:
+         raise ValueError("effect_id does not match persisted effect")
+@@ -235,7 +236,7 @@ class GatewayCLITransport:
+ 
+     def begin_effect(self, *, ticket: str, target_sha: str) -> dict[str, object]:
+         effect = self.request("BEGIN_EFFECT", ticket=ticket, target_sha=target_sha)["effect"]
+-        if effect.get("execute_allowed") not in (True, False):
++        if not is_exact_bool(effect.get("execute_allowed")):
+             raise GatewayTransportError("Gateway attempt response lacks execute_allowed fence")
+         if effect.get("replayed") is True and effect.get("execute_allowed") is not False:
+             raise GatewayTransportError("replayed Gateway attempt cannot be executable")
+@@ -243,7 +244,7 @@ class GatewayCLITransport:
+ 
+     def retry_effect(self, *, ticket: str, retry_permit: Mapping[str, object]) -> dict[str, object]:
+         effect = self.request("RETRY_EFFECT", ticket=ticket, retry_permit=dict(retry_permit))["effect"]
+-        if effect.get("execute_allowed") not in (True, False) or effect.get("replayed") not in (True, False):
++        if not is_exact_bool(effect.get("execute_allowed")) or not is_exact_bool(effect.get("replayed")):
+             raise GatewayTransportError("Gateway retry response lacks execution/replay fence")
+         if effect.get("replayed") is True and effect.get("execute_allowed") is not False:
+             raise GatewayTransportError("replayed Gateway retry attempt cannot be executable")
+@@ -273,7 +274,7 @@ def begin_and_dispatch_aios_effect(
+     required = ("effect_id", "state", "actor", "attempt")
+     if any(effect.get(key) in (None, "") for key in required):
+         raise GatewayTransportError("AIOS effect is missing dispatch identity/state")
+-    if effect.get("state") != "PLANNED" or effect.get("attempt") != 0:
++    if effect.get("state") != "PLANNED" or not exact_int_equal(effect.get("attempt"), 0):
+         raise GatewayTransportError("AIOS effect snapshot must be PLANNED attempt=0 before Gateway dispatch")
+     target_sha = _required_text(target_sha, "target_sha")
+     provider = _required_text(provider, "provider")
+@@ -295,11 +296,11 @@ def begin_and_dispatch_aios_effect(
+         raise GatewayTransportError("Gateway target_sha does not match requested worker revision")
+     if response.get("ticket_id") != ticket:
+         raise GatewayTransportError("Gateway ticket identity mismatch")
+-    if response.get("attempt_number") != 1:
++    if not exact_int_equal(response.get("attempt_number"), 1):
+         raise GatewayTransportError("Gateway returned an unsupported attempt number")
+     replayed = response.get("replayed") is True
+     execute_allowed = response.get("execute_allowed") is True
+-    if response.get("replayed") not in (True, False) or response.get("execute_allowed") not in (True, False):
++    if not is_exact_bool(response.get("replayed")) or not is_exact_bool(response.get("execute_allowed")):
+         raise GatewayTransportError("Gateway attempt response lacks boolean replay/execution fence")
+     if replayed and execute_allowed:
+         raise GatewayTransportError("replayed Gateway attempt cannot be executable")
+@@ -316,6 +317,8 @@ def begin_and_dispatch_aios_effect(
+         raise GatewayTransportError("AIOS effect actor does not match dispatch actor")
+ 
+     mapped_now = False
++    if not is_exact_int(current.get("attempt"), minimum=0):
++        raise GatewayTransportError("persisted AIOS effect attempt is not an exact integer")
+     if current.get("state") == "PLANNED" and current.get("attempt") == 0:
+         aios_attempt_id = f"{effect_id}:attempt:1"
+         try:
+@@ -426,7 +429,7 @@ def prepare_gateway_retry_permit(
+     attempts = ticket_state.get("attempt_history", [])
+     receipts = ticket_state.get("receipt_history", [])
+     if (not isinstance(attempts, list) or not attempts
+-            or ticket_state.get("attempts") != current.get("attempt")
++            or not exact_int_equal(ticket_state.get("attempts"), current.get("attempt"))
+             or attempts[-1].get("attempt_id") != current.get("gateway_attempt_id")):
+         raise GatewayTransportError("Gateway has a later/unmapped attempt; explicit reconciliation is required before another permit")
+     prior_attempt = next((item for item in reversed(attempts)
+@@ -436,14 +439,14 @@ def prepare_gateway_retry_permit(
+     if prior_attempt is None or prior_receipt is None:
+         raise GatewayTransportError("Gateway prior attempt/receipt history is incomplete")
+     prior_receipt_body = prior_receipt.get("receipt")
+-    if (prior_attempt.get("fence") != current.get("attempt_fence")
+-            or prior_attempt.get("attempt_number") != current.get("attempt")
++    if (not exact_int_equal(prior_attempt.get("fence"), current.get("attempt_fence"))
++            or not exact_int_equal(prior_attempt.get("attempt_number"), current.get("attempt"))
+             or prior_attempt.get("status") not in {"UNKNOWN", "FAILED"}
+             or not isinstance(prior_receipt_body, Mapping)
+             or prior_receipt_body.get("status") not in {"UNKNOWN", "FAILED"}
+             or prior_receipt_body.get("ticket_id") != ticket
+             or prior_receipt_body.get("attempt_id") != current.get("gateway_attempt_id")
+-            or prior_receipt_body.get("attempt_fence") != current.get("attempt_fence")
++            or not exact_int_equal(prior_receipt_body.get("attempt_fence"), current.get("attempt_fence"))
+             or prior_receipt_body.get("target_sha") != current.get("target_sha")
+             or prior_receipt_body.get("effect_id") != effect_id
+             or prior_receipt_body.get("evidence_ref") != current.get("evidence_ref")
+@@ -454,7 +457,9 @@ def prepare_gateway_retry_permit(
+     if not isinstance(prior_receipt_digest, str) or prior_receipt_digest != computed_prior_receipt_digest:
+         raise GatewayTransportError("Gateway prior receipt digest is invalid or does not match its body")
+ 
+-    next_attempt = int(current.get("attempt", 0)) + 1
++    if not is_exact_int(current.get("attempt"), minimum=1):
++        raise GatewayTransportError("persisted AIOS effect attempt is not an exact positive integer")
++    next_attempt = current["attempt"] + 1
+     retry_auth = issue_retry_authorization(
+         aios_dir, effect_id, actor, next_attempt, issuer, reason,
+         issuer_secret=issuer_secret, keyring=retry_keyring, now=now,
+diff --git a/core/repair_reconcile.py b/core/repair_reconcile.py
+index 8475c2e..0ae5148 100644
+--- a/core/repair_reconcile.py
++++ b/core/repair_reconcile.py
+@@ -17,6 +17,7 @@ from .effect_authority import (
+     _verify_provider_receipt,
+ )
+ from .evidence import verify_evidence
++from .exact_types import exact_int_equal, is_exact_int
+ from .failure_fingerprint import verify_failure_fingerprint
+ from .mutation import TransitionError, canonical_json
+ 
+@@ -70,7 +71,8 @@ def reconcile_repair(
+     reconciled_effects = []
+     final_paths: dict[str, str] = {}
+     for effect_item, proposal in zip(effects, proposals):
+-        if effect_item.get('attempt') != proposal.get('attempt'):
++        if (not is_exact_int(effect_item.get('attempt'), minimum=1)
++                or not exact_int_equal(effect_item.get('attempt'), proposal.get('attempt'))):
+             raise TransitionError('effect/proposal attempt binding mismatch')
+         if (proposal.get('run_id') != run_id or proposal.get('repository') != repository
+                 or proposal.get('base_sha') != base_sha or proposal.get('schema') != 2):
+diff --git a/core/runtime.py b/core/runtime.py
+index 0370c3b..3521110 100644
+--- a/core/runtime.py
++++ b/core/runtime.py
+@@ -7,6 +7,7 @@ resume, planning and agent loops belong to an external execution substrate.
+ from dataclasses import dataclass
+ from typing import Protocol
+ 
++from .exact_types import exact_int_equal
+ from .authority import authorize, load_contract, load_permit
+ from .durable_runtime import DurableRuntime, validate_submission
+ from .effect_authority import (
+@@ -239,7 +240,7 @@ def execute_retry_attempt(aios_dir, contract_id, permit_id, effect, actor, adapt
+         raise PermissionError("UNKNOWN effect requires explicit retry authorization")
+     if retry_auth.get("effect_id") != effect.get("effect_id"):
+         raise PermissionError("retry authorization effect binding mismatch")
+-    if retry_auth.get("attempt") != attempt:
++    if not exact_int_equal(retry_auth.get("attempt"), attempt):
+         raise PermissionError("retry authorization attempt mismatch")
+ 
+     authorize(aios_dir, contract_id, permit_id)
+-- 
+2.43.0
+
+
+From c19933bb80955cb34d2297a5802cf988527e464b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:35:04 +0000
+Subject: [PATCH 08/14] test(authority): regressions for bool/float attempt and
+ fence look-alikes
+
+25 cases; 20 fail on the pre-fix tree, 5 are guards for paths that were
+already strict (string attempt_number, persisted attempt=True, replayed=0
+on retry, runtime attempt '2', helper unit test).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ tests/test_exact_type_counters.py | 191 ++++++++++++++++++++++++++++++
+ 1 file changed, 191 insertions(+)
+ create mode 100644 tests/test_exact_type_counters.py
+
+diff --git a/tests/test_exact_type_counters.py b/tests/test_exact_type_counters.py
+new file mode 100644
+index 0000000..aef7a91
+--- /dev/null
++++ b/tests/test_exact_type_counters.py
+@@ -0,0 +1,191 @@
++"""Exact-type validation of attempt/fence/generation counters.
++
++AIOS-REGRESSION: bool and float values compare equal to ints in Python
++(True == 1, 2.0 == 2, 1 in (True, False)). Authority lineage counters and
++Gateway execution fences must fail closed on such look-alikes.
++"""
++from __future__ import annotations
++
++import json
++import time
++
++import pytest
++
++from core import effect_authority
++from core.effect_authority import create_effect, dispatch, transition
++from core.exact_types import exact_equal, exact_int_equal, is_exact_bool, is_exact_int
++from core.gateway_effect_adapter import (
++    GatewayTransportError, begin_and_dispatch_aios_effect, prepare_gateway_retry_permit,
++    retry_gateway_effect,
++)
++from core.gateway_retry_permit import GatewayRetryPermitSigner
++from core.mutation import TransitionError
++from core.repair_reconcile import reconcile_repair
++from core.runtime import execute_retry_attempt
++from tests import test_gateway_effect_adapter as gw
++from tests import test_m6_runtime as rt
++from tests import test_repair_reconcile as rr
++from tests.retry_issuers import ISSUER_SECRETS, KEYRING as RETRY_KEYRING, signed_retry_auth
++
++
++def test_exact_type_helpers():
++    assert is_exact_int(0) and is_exact_int(3, minimum=1)
++    assert not is_exact_int(True) and not is_exact_int(1.0) and not is_exact_int("1")
++    assert not is_exact_int(0, minimum=1)
++    assert exact_int_equal(2, 2)
++    assert not exact_int_equal(True, 1) and not exact_int_equal(1, True)
++    assert not exact_int_equal(2.0, 2) and not exact_int_equal(False, 0)
++    assert exact_equal("a", "a") and exact_equal(None, None)
++    assert not exact_equal(1, True) and not exact_equal(2, 2.0)
++    assert is_exact_bool(False) and not is_exact_bool(0) and not is_exact_bool(1)
++
++
++# ---- gateway_effect_adapter: first dispatch -------------------------------
++
++def _begin(tmp_path, effect, **response_overrides):
++    response = {
++        "attempt_id": "TICKET-1:1", "attempt_number": 1, "fence": 7,
++        "effect_id": effect["effect_id"], "idempotency_key": "idem-1",
++        "target_sha": "sha256:target", "ticket_id": "TICKET-1",
++        "execute_allowed": True, "replayed": False,
++    }
++    response.update(response_overrides)
++    return begin_and_dispatch_aios_effect(
++        gw._FakeGateway(response), ticket="TICKET-1", target_sha="sha256:target",
++        aios_dir=str(tmp_path), effect=effect, actor="aios", provider="try.research",
++        evidence_ref="EV-1", lineage_ref="LIN-1", idempotency_key="idem-1",
++    )
++
++
++def _saved_state(tmp_path, effect):
++    return json.loads((tmp_path / "effects" / (effect["effect_id"] + ".json")).read_text())["state"]
++
++
++@pytest.mark.parametrize("attempt_number", [True, 1.0, "1"])
++def test_gateway_attempt_number_must_be_exact_int(tmp_path, attempt_number):
++    _c, _p, _a, effect = gw._authority(tmp_path)
++    with pytest.raises(GatewayTransportError, match="unsupported attempt number"):
++        _begin(tmp_path, effect, attempt_number=attempt_number)
++    assert _saved_state(tmp_path, effect) == "PLANNED"
++
++
++@pytest.mark.parametrize("replayed, execute_allowed", [(1, True), (0, True), (False, 1), (True, 0)])
++def test_gateway_replay_and_execute_fences_must_be_exact_bool(tmp_path, replayed, execute_allowed):
++    # replayed=1 means "replayed" but `1 is True` is False: pre-fix this was
++    # treated as a fresh executable attempt.
++    _c, _p, _a, effect = gw._authority(tmp_path)
++    with pytest.raises(GatewayTransportError, match="boolean replay/execution fence"):
++        _begin(tmp_path, effect, replayed=replayed, execute_allowed=execute_allowed)
++    assert _saved_state(tmp_path, effect) == "PLANNED"
++
++
++def test_gateway_dispatch_rejects_boolean_false_effect_attempt(tmp_path):
++    _c, _p, _a, effect = gw._authority(tmp_path)
++    forged = dict(effect, attempt=False)
++    with pytest.raises(GatewayTransportError, match="PLANNED attempt=0"):
++        _begin(tmp_path, forged)
++    assert _saved_state(tmp_path, effect) == "PLANNED"
++
++
++# ---- gateway_effect_adapter: governed retry -------------------------------
++
++def _prepare(tmp_path, ticket_state, now):
++    _c, _p, effect, dispatched, request_digest, _rd, _ts = ticket_state
++    receipt = gw._signed_try_preflight_receipt(
++        request_id=dispatched["attempt_id"], request_digest=request_digest,
++        repository="yanhul/AIOS", sha="a" * 40, attempt=1, now=now,
++    )
++    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
++    signer = GatewayRetryPermitSigner(Ed25519PrivateKey.generate())
++    transport = gw._FakeGatewayRetryTransport(ticket_state=ticket_state[6])
++    record = prepare_gateway_retry_permit(
++        transport, ticket="T-RETRY", aios_dir=str(tmp_path), effect_id=effect["effect_id"], actor="aios",
++        operation_receipt=receipt, issuer="operator:test", reason="TRY preflight proved no submission",
++        issuer_secret=ISSUER_SECRETS["operator:test"], retry_keyring=RETRY_KEYRING,
++        signer=signer, operation_keyring=gw._try_receipt_keyring(), now=now,
++    )
++    return effect, transport, signer, record
++
++
++@pytest.mark.parametrize("mutate", [
++    lambda ts: ts.update(attempts=True),
++    lambda ts: ts["attempt_history"][0].update(attempt_number=True),
++    lambda ts: ts["attempt_history"][0].update(fence=1.0),
++])
++def test_retry_permit_rejects_non_int_gateway_history_counters(tmp_path, mutate):
++    fixture = gw._gateway_retry_fixture(tmp_path)
++    mutate(fixture[6])
++    with pytest.raises(GatewayTransportError, match="later/unmapped attempt|not bound to the current"):
++        _prepare(tmp_path, fixture, time.time())
++
++
++@pytest.mark.parametrize("overrides, message", [
++    ({"attempt_number": 2.0}, "attempt number mismatch"),
++    ({"fence": 2.0}, "fence must be an exact positive integer"),
++    ({"fence": True}, "fence must be an exact positive integer"),
++    ({"replayed": 0}, "replay"),
++])
++def test_gateway_retry_response_counters_must_be_exact(tmp_path, overrides, message):
++    now = time.time()
++    effect, transport, signer, record = _prepare(tmp_path, gw._gateway_retry_fixture(tmp_path), now)
++    transport.retry_response = {
++        **transport.ticket_state["effect_contract"], "ticket_id": "T-RETRY", "attempt_id": "T-RETRY:2",
++        "attempt_number": 2, "fence": 2, "target_sha": "a" * 40,
++        "retry_permit_id": record["permit_id"], "replayed": False, "execute_allowed": True,
++        **overrides,
++    }
++    with pytest.raises((GatewayTransportError, TransitionError), match=message):
++        retry_gateway_effect(
++            transport, ticket="T-RETRY", aios_dir=str(tmp_path), effect_id=effect["effect_id"],
++            actor="aios", provider="try.repair", retry_permit=record, signer=signer,
++            retry_keyring=RETRY_KEYRING, now=now,
++        )
++    saved = json.loads((tmp_path / "effects" / (effect["effect_id"] + ".json")).read_text())
++    assert saved["state"] == "UNKNOWN" and saved["attempt"] == 1
++
++
++# ---- effect_authority: persisted effect validation ------------------------
++
++@pytest.mark.parametrize("mutate, message", [
++    (lambda e: e["try_operation_binding"].update(attempt=True), "does not match current attempt"),
++    (lambda e: e.update(max_attempts=float(e["max_attempts"])), "attempt budget differs"),
++    (lambda e: e.update(attempt=True), "attempt is invalid|does not match current attempt"),
++])
++def test_persisted_effect_counters_must_be_exact_int(tmp_path, mutate, message):
++    fixture = gw._gateway_retry_fixture(tmp_path)
++    effect = fixture[2]
++    path = tmp_path / "effects" / (effect["effect_id"] + ".json")
++    record = json.loads(path.read_text())
++    mutate(record)
++    path.write_text(json.dumps(record))
++    with pytest.raises(TransitionError, match=message):
++        effect_authority._load_owned_effect(str(tmp_path), effect["effect_id"], "aios", "test")
++
++
++# ---- runtime: explicit retry authorization --------------------------------
++
++@pytest.mark.parametrize("forged_attempt", [2.0, "2"])
++def test_runtime_retry_authorization_attempt_must_be_exact_int(tmp_path, forged_attempt):
++    _c, cid, pid = rt.setup_authority(tmp_path, max_attempts=2)
++    effect = create_effect(str(tmp_path), cid, "op-1", "agent:test", pid, "external_effect")
++    effect = dispatch(str(tmp_path), effect["effect_id"], "agent:test",
++                      f"{effect['effect_id']}:attempt:1", "fake-provider")
++    effect = transition(str(tmp_path), effect["effect_id"], "UNKNOWN", "agent:test", unknown_reason="timeout")
++    auth = signed_retry_auth(str(tmp_path), effect["effect_id"], "agent:test", 2, "operator:test", "retry")
++    effect["retry_authorization"] = {**auth, "attempt": forged_attempt}
++    with pytest.raises(PermissionError, match="retry authorization attempt mismatch"):
++        execute_retry_attempt(str(tmp_path), cid, pid, effect, "agent:test", rt.GoodAdapter(),
++                              f"{effect['effect_id']}:attempt:2", 2)
++    persisted = json.loads((tmp_path / "effects" / (effect["effect_id"] + ".json")).read_text())
++    assert persisted["state"] == "UNKNOWN" and persisted["attempt"] == 1
++
++
++# ---- repair_reconcile: effect/proposal attempt binding --------------------
++
++@pytest.mark.parametrize("effect_attempt, proposal_attempt", [(True, True), (1, True), (1.0, 1), (0, 0)])
++def test_reconcile_attempt_binding_must_be_exact_positive_int(tmp_path, monkeypatch, effect_attempt, proposal_attempt):
++    aios, kwargs, _ = rr._case(tmp_path, monkeypatch)
++    kwargs["effects"][0]["attempt"] = effect_attempt
++    kwargs["proposals"][0]["attempt"] = proposal_attempt
++    with pytest.raises(TransitionError, match="attempt binding mismatch"):
++        reconcile_repair(aios, **kwargs)
+-- 
+2.43.0
+
+
+From 526f41eb1cd722f5d687704dd240b38c5b3bde14 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:37:44 +0000
+Subject: [PATCH 09/14] fix(selection): is_safe_nodeid enforces filesystem
+ containment and no symlinks
+
+is_safe_nodeid(nodeid, test_root) now applies the same checks as
+select_pytest_targets via one shared helper: syntax allowlist, no
+absolute/'..' path, no symlink on any path component, resolved path inside
+the root, regular file. test_root is mandatory (TypeError otherwise).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ core/targeted_test_selection.py | 59 ++++++++++++++++++++-------------
+ 1 file changed, 36 insertions(+), 23 deletions(-)
+
+diff --git a/core/targeted_test_selection.py b/core/targeted_test_selection.py
+index 5b36930..3a2be10 100644
+--- a/core/targeted_test_selection.py
++++ b/core/targeted_test_selection.py
+@@ -17,11 +17,42 @@ _NODEID_RE = re.compile(
+ )
+ 
+ 
+-def is_safe_nodeid(nodeid: Any) -> bool:
+-    """Syntactic allowlist for a relative pytest node id (no path traversal)."""
++def _syntactically_safe(nodeid: Any) -> bool:
+     if not isinstance(nodeid, str) or not _NODEID_RE.fullmatch(nodeid):
+         return False
+-    return ".." not in Path(nodeid.split("::", 1)[0]).parts
++    test_file = nodeid.split("::", 1)[0]
++    return not Path(test_file).is_absolute() and ".." not in Path(test_file).parts
++
++
++def _contained_test_file(nodeid: str, root: Path) -> bool:
++    """Node file exists as a regular file under root, reached without symlinks."""
++    test_file = nodeid.split("::", 1)[0]
++    cursor = root
++    for part in Path(test_file).parts:
++        cursor = cursor / part
++        if cursor.is_symlink():
++            return False
++    candidate = root / test_file
++    try:
++        candidate.resolve(strict=True).relative_to(root)
++    except (OSError, ValueError):
++        return False
++    return candidate.is_file()
++
++
++def is_safe_nodeid(nodeid: Any, test_root: Path | str) -> bool:
++    """Allowlisted relative node id whose file is contained in test_root.
++
++    Same checks as select_pytest_targets: syntax allowlist, no absolute or
++    '..' paths, no symlink on any path component, resolved file inside the
++    root, and a regular file. test_root is mandatory: a syntactic check alone
++    is not a containment guarantee.
++    """
++    if not isinstance(test_root, (str, Path)) or not str(test_root):
++        raise TypeError("test_root is required for node id containment checks")
++    if not _syntactically_safe(nodeid):
++        return False
++    return _contained_test_file(nodeid, Path(test_root).resolve())
+ 
+ 
+ def select_pytest_targets(fingerprint: Any, test_root: Path) -> dict[str, Any]:
+@@ -41,30 +72,12 @@ def select_pytest_targets(fingerprint: Any, test_root: Path) -> dict[str, Any]:
+     if any(not isinstance(item, str) for item in raw):
+         return fallback
+ 
++    # Duplicate observations are harmless; normalize before validation.
+     nodeids = sorted(set(raw))
+-    if len(nodeids) != len(raw):
+-        # Duplicate observations are harmless but normalize before validation.
+-        pass
+ 
+     root = test_root.resolve()
+     for nodeid in nodeids:
+-        if not _NODEID_RE.fullmatch(nodeid):
+-            return fallback
+-        test_file = nodeid.split("::", 1)[0]
+-        parts = Path(test_file).parts
+-        if Path(test_file).is_absolute() or ".." in parts:
+-            return fallback
+-        candidate = root / test_file
+-        cursor = root
+-        for part in parts:
+-            cursor = cursor / part
+-            if cursor.is_symlink():
+-                return fallback
+-        try:
+-            candidate.resolve(strict=True).relative_to(root)
+-        except (OSError, ValueError):
+-            return fallback
+-        if not candidate.is_file():
++        if not _syntactically_safe(nodeid) or not _contained_test_file(nodeid, root):
+             return fallback
+ 
+     return {
+-- 
+2.43.0
+
+
+From 85f846ed932dcf2875d27c9b64af5c92d759fbe3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:37:44 +0000
+Subject: [PATCH 10/14] fix(ci): make failure triage strictly DIAGNOSTIC_ONLY;
+ widen parser coverage
+
+Exit status:
+- --run-targeted never exits 0: targeted PASS=10 (TARGETED_PASS_NOT_FINAL),
+  FAIL=11, no targets=12, invalid report=13, timeout=14. A look-alike zero
+  (False) is FAIL. Every run prints a TRIAGE_DIAGNOSTIC record with
+  final_verdict=false and full_suite_required=true.
+- Reports carry authority=DIAGNOSTIC_ONLY, final_verdict=false,
+  full_suite_required=true; --run-targeted refuses reports without them.
+- Node ids must pass is_safe_nodeid(nodeid, test_root); pytest runs with
+  cwd=test_root, -B, no cacheprovider, 900s timeout.
+
+Parser (schema v2):
+- collection errors, setup/teardown errors, FAILED+ERROR on one node
+- parametrized ids containing spaces
+- pytest.raises 'Actual message' recorded per test (human hint only)
+- session status UNKNOWN on interrupted collection, INTERNALERROR, no tests
+  ran, missing final summary (truncated/killed), or summary/observed count
+  mismatch; zero failures is NO_FAILURES_OBSERVED, never PASS.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ scripts/ci_failure_triage.py    | 247 +++++++++++++++++++++--------
+ tests/test_ci_failure_triage.py | 269 ++++++++++++++++++++++++++++----
+ 2 files changed, 426 insertions(+), 90 deletions(-)
+
+diff --git a/scripts/ci_failure_triage.py b/scripts/ci_failure_triage.py
+index 250c88b..e257282 100644
+--- a/scripts/ci_failure_triage.py
++++ b/scripts/ci_failure_triage.py
+@@ -1,15 +1,20 @@
+ #!/usr/bin/env python3
+ """Group pytest failures by root cause and rerun only the failed node IDs.
+ 
+-Diagnostic tooling only. A grouping is a routing hint, and a targeted rerun
+-never changes the original CI verdict: targeted PASS is not repair evidence
+-and must always be followed by the full suite (see core.repair_reconcile).
+-
+-Failure Fingerprint key = (exception type, root project frame file:line).
+-The root project frame is the deepest traceback frame under core/ or
+-scripts/ (where the exception was raised in product code). When no product
+-frame exists the deepest test frame is used, so unrelated assertion
+-failures in different tests are never merged.
++DIAGNOSTIC_ONLY. Nothing this tool emits is trusted evidence:
++
++* A grouping is a routing hint. Report ``status`` is never ``PASS``; the best
++  it can say is ``MATCHED`` (every failure attributed) or
++  ``NO_FAILURES_OBSERVED`` (which is not a PASS either).
++* ``--run-targeted`` NEVER exits 0. A targeted PASS exits
++  ``EXIT_TARGETED_PASS_NOT_FINAL`` so no shell ``&&``, CI step or wrapper can
++  mistake it for the final verdict. The complete suite remains mandatory and
++  only the full suite's own exit status can mean PASS.
++
++Failure Fingerprint key = (exception type, root frame file:line).
++Root frame = deepest traceback frame in product code (core/, scripts/, ...);
++else the deepest test frame; else UNKNOWN, which is never merged with any
++other failure.
+ """
+ from __future__ import annotations
+ 
+@@ -29,26 +34,47 @@ if str(ROOT) not in sys.path:
+ 
+ from core.targeted_test_selection import FULL_PYTEST_COMMAND, is_safe_nodeid  # noqa: E402
+ 
+-SCHEMA = "aios.ci-failure-triage/v1"
++SCHEMA = "aios.ci-failure-triage/v2"
+ MAX_TARGETED = 50
+-_RESULT_RE = re.compile(r"^(FAILED|ERROR)\s+(\S+?)(?:\s+-\s+(.*))?$")
+-_HEADING_RE = re.compile(r"^_{3,}\s+(?:ERROR (?:at \w+ of|collecting) )?(.*?)\s+_{3,}\s*$")
++TARGETED_TIMEOUT_SECONDS = 900
++
++# --run-targeted exit codes. 0 is deliberately unused.
++EXIT_TARGETED_PASS_NOT_FINAL = 10
++EXIT_TARGETED_FAIL = 11
++EXIT_NO_TARGETS = 12
++EXIT_INVALID_REPORT = 13
++EXIT_TARGETED_TIMEOUT = 14
++
++_RESULT_RE = re.compile(r"^(FAILED|ERROR)\s+(.+?)(?:\s+-\s+(.*))?$")
++_HEADING_RE = re.compile(
++    r"^_{3,}\s+(?:(ERROR) (?:at (setup|teardown) of|collecting) )?(.*?)\s+_{3,}\s*$"
++)
+ _SECTION_END_RE = re.compile(r"^={3,}")
+-# pytest long/short tb:  core/x.py:12: in fn     |   core/x.py:12: ValueError
+-_PYTEST_FRAME_RE = re.compile(r"^\s*([A-Za-z0-9_./\\-]+\.py):(\d+):(?:\s+in\s+([A-Za-z0-9_<>.]+))?")
+-# native tb:  File "/abs/core/x.py", line 12, in fn
++_PYTEST_FRAME_RE = re.compile(r"^\s*([A-Za-z0-9_./\\:-]+\.py):(\d+):(?:\s+in\s+([A-Za-z0-9_<>.]+))?")
+ _NATIVE_FRAME_RE = re.compile(r"""^\s*File ["']([^"']+\.py)["'], line (\d+)(?:, in ([A-Za-z0-9_<>.]+))?""")
+-_EXC_RE = re.compile(r"^E\s+([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Failure|Exit|Interrupt|Warning))\b")
+-_SUMMARY_EXC_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Failure|Exit|Interrupt|Warning))\b")
+-_PROJECT_PREFIXES = ("core/", "scripts/", "adapters/", "capabilities/", "cli/", "models/", "policies/", "projects/")
++_EXC_NAME = r"[A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Failure|Exit|Interrupt|Warning|Timeout|Expired)"
++_EXC_RE = re.compile(rf"^E\s+({_EXC_NAME})\b")
++_SUMMARY_EXC_RE = re.compile(rf"^({_EXC_NAME})\b")
++_RAISES_ACTUAL_RE = re.compile(r"^E?\s*Actual message:\s*(.*)$")
++_FINAL_COUNTS_RE = re.compile(
++    r"^=*\s*((?:\d+ (?:failed|passed|skipped|errors?|xfailed|xpassed|deselected|warnings?|rerun)"
++    r"(?:, )?)+)(?: in [0-9.]+s.*?)?\s*=*\s*$"
++)
++_COUNT_RE = re.compile(r"(\d+) (failed|passed|skipped|errors?|xfailed|xpassed|deselected)")
++_INTERRUPTED_RE = re.compile(r"(?i)^!+ .*Interrupted:|^Interrupted: \d+ errors? during collection")
++_INTERNAL_RE = re.compile(r"^INTERNALERROR>")
++_NO_TESTS_RE = re.compile(r"(?i)^=*\s*no tests ran")
++_PROJECT_PREFIXES = ("core/", "scripts/", "adapters/", "capabilities/", "cli/", "models/",
++                     "policies/", "projects/", "contracts/", "external/", "research/")
++_TEST_PREFIXES = ("tests/", "test/")
+ 
+ 
+ def _repo_relative(path: str) -> str:
+     path = path.replace("\\", "/")
+-    for anchor in ("tests/", *_PROJECT_PREFIXES):
+-        idx = path.find("/" + anchor)
++    for anchor in (*_TEST_PREFIXES, *_PROJECT_PREFIXES):
+         if path.startswith(anchor):
+             return path
++        idx = path.find("/" + anchor)
+         if idx >= 0:
+             return path[idx + 1:]
+     return path
+@@ -59,11 +85,8 @@ def _frames(section: list[str]) -> list[dict[str, Any]]:
+     for line in section:
+         match = _PYTEST_FRAME_RE.match(line) or _NATIVE_FRAME_RE.match(line)
+         if match:
+-            frames.append({
+-                "file": _repo_relative(match.group(1)),
+-                "line": int(match.group(2)),
+-                "function": match.group(3) or "?",
+-            })
++            frames.append({"file": _repo_relative(match.group(1)), "line": int(match.group(2)),
++                           "function": match.group(3) or "?"})
+     return frames
+ 
+ 
+@@ -71,10 +94,10 @@ def _root_frame(frames: list[dict[str, Any]], nodeid: str) -> dict[str, Any]:
+     project = [f for f in frames if f["file"].startswith(_PROJECT_PREFIXES)]
+     if project:
+         return {**project[-1], "kind": "project"}
+-    tests = [f for f in frames if f["file"].startswith(("tests/", "test/"))]
++    tests = [f for f in frames if f["file"].startswith(_TEST_PREFIXES)]
+     if tests:
+         return {**tests[-1], "kind": "test"}
+-    # No traceback available: never merge across tests on missing data.
++    # No traceback: never merge across tests on missing data.
+     return {"file": nodeid, "line": 0, "function": "?", "kind": "UNKNOWN"}
+ 
+ 
+@@ -90,13 +113,22 @@ def _exception_type(section: list[str], summary_detail: str | None) -> str:
+     return "UNKNOWN"
+ 
+ 
++def _raises_actual(section: list[str]) -> str | None:
++    for line in section:
++        match = _RAISES_ACTUAL_RE.match(line.strip())
++        if match:
++            return " ".join(match.group(1).split())[:300] or None
++    return None
++
++
+ def _sections(lines: list[str]) -> dict[str, list[str]]:
+     sections: dict[str, list[str]] = {}
+     current: str | None = None
+     for line in lines:
+         heading = _HEADING_RE.match(line)
+         if heading:
+-            current = heading.group(1).strip()
++            phase = heading.group(2) or ("collection" if heading.group(1) else "call")
++            current = f"{phase}|{heading.group(3).strip()}"
+             sections.setdefault(current, [])
+             continue
+         if _SECTION_END_RE.match(line):
+@@ -107,89 +139,169 @@ def _sections(lines: list[str]) -> dict[str, list[str]]:
+     return sections
+ 
+ 
+-def _section_for(nodeid: str, sections: dict[str, list[str]]) -> list[str]:
++def _section_for(nodeid: str, outcome: str, sections: dict[str, list[str]]) -> list[str]:
+     path, _, rest = nodeid.partition("::")
+-    candidates = [nodeid, rest, rest.replace("::", "."), rest.rsplit("::", 1)[-1], path]
+-    for key in candidates:
+-        if key and key in sections:
+-            return sections[key]
++    names = [n for n in (nodeid, rest, rest.replace("::", "."), rest.rsplit("::", 1)[-1], path) if n]
++    phases = ("call",) if outcome == "FAILED" else ("collection", "setup", "teardown", "call")
++    for phase in phases:
++        for name in names:
++            key = f"{phase}|{name}"
++            if key in sections:
++                return sections[key]
+     return []
+ 
+ 
++def _final_counts(lines: list[str]) -> dict[str, int] | None:
++    for line in reversed(lines):
++        stripped = line.strip()
++        if _FINAL_COUNTS_RE.match(stripped):
++            counts: dict[str, int] = {}
++            for number, label in _COUNT_RE.findall(stripped):
++                label = "errors" if label.startswith("error") else label
++                counts[label] = counts.get(label, 0) + int(number)
++            return counts
++    return None
++
++
+ def parse_failures(log: str) -> dict[str, Any]:
+     if not isinstance(log, str):
+         raise TypeError("pytest log must be text")
+-    lines = log.splitlines()
+-    observed: dict[str, tuple[str, str | None]] = {}
++    lines = log.replace("\r\n", "\n").splitlines()
++    observed: dict[str, dict[str, Any]] = {}
+     for raw in lines:
+         match = _RESULT_RE.match(raw.strip())
+-        if match and match.group(2).replace("\\", "/").startswith(("tests/", "test/")):
+-            observed.setdefault(match.group(2).replace("\\", "/"), (match.group(1), match.group(3)))
++        if not match:
++            continue
++        nodeid = match.group(2).replace("\\", "/")
++        if not nodeid.startswith(_TEST_PREFIXES):
++            continue
++        entry = observed.setdefault(nodeid, {"outcomes": set(), "detail": None})
++        entry["outcomes"].add(match.group(1))
++        entry["detail"] = entry["detail"] or match.group(3)
+     sections = _sections(lines)
+ 
++    anomalies: list[str] = []
++    if any(_INTERRUPTED_RE.search(line.strip()) for line in lines):
++        anomalies.append("SESSION_INTERRUPTED")
++    if any(_INTERNAL_RE.match(line) for line in lines):
++        anomalies.append("PYTEST_INTERNAL_ERROR")
++    if any(_NO_TESTS_RE.match(line.strip()) for line in lines):
++        anomalies.append("NO_TESTS_RAN")
++    counts = _final_counts(lines)
++    if counts is None:
++        anomalies.append("NO_FINAL_SUMMARY")
++    else:
++        expected = counts.get("failed", 0) + counts.get("errors", 0)
++        failed_lines = sum(len(e["outcomes"]) for e in observed.values())
++        if expected != failed_lines:
++            anomalies.append(f"COUNT_MISMATCH(summary={expected},observed={failed_lines})")
++
+     grouped: dict[str, list[str]] = defaultdict(list)
+     details: dict[str, dict[str, Any]] = {}
++    per_test: dict[str, dict[str, Any]] = {}
+     for nodeid in sorted(observed):
+-        outcome, summary_detail = observed[nodeid]
+-        section = _section_for(nodeid, sections)
+-        exception = _exception_type(section, summary_detail)
++        entry = observed[nodeid]
++        outcome = "ERROR" if "ERROR" in entry["outcomes"] and "FAILED" not in entry["outcomes"] else "FAILED"
++        section = _section_for(nodeid, outcome, sections)
++        exception = _exception_type(section, entry["detail"])
+         root = _root_frame(_frames(section), nodeid)
+-        key = {"exception": exception, "root_frame": f"{root['file']}:{root['line']}"}
+-        digest = hashlib.sha256(
+-            json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")
+-        ).hexdigest()
+-        fingerprint = "sha256:" + digest
++        kind = ("COLLECTION_ERROR" if outcome == "ERROR" and "::" not in nodeid
++                else "SETUP_OR_TEARDOWN_ERROR" if outcome == "ERROR" else "TEST_FAILURE")
++        key = {"exception": exception, "root_frame": f"{root['file']}:{root['line']}", "kind": kind}
++        if root["kind"] == "UNKNOWN":
++            key["nodeid"] = nodeid  # UNKNOWN is never merged
++        fingerprint = "sha256:" + hashlib.sha256(
++            json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+         grouped[fingerprint].append(nodeid)
+-        details[fingerprint] = {"exception_type": exception, "root_frame": root, "outcome": outcome}
++        details[fingerprint] = {"exception_type": exception, "root_frame": root, "kind": kind}
++        per_test[nodeid] = {"outcomes": sorted(entry["outcomes"]),
++                            "raises_actual_message": _raises_actual(section)}
+ 
+     groups = []
+     for fingerprint, nodeids in sorted(grouped.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+         info = details[fingerprint]
++        matched = info["root_frame"]["kind"] != "UNKNOWN" and info["exception_type"] != "UNKNOWN"
+         groups.append({
+             "fingerprint": fingerprint,
++            "kind": info["kind"],
+             "exception_type": info["exception_type"],
+             "root_frame": info["root_frame"],
+-            "status": "MATCHED" if info["root_frame"]["kind"] != "UNKNOWN"
+-                      and info["exception_type"] != "UNKNOWN" else "UNKNOWN",
++            "status": "MATCHED" if matched else "UNKNOWN",
+             "tests": nodeids,
+             "test_files": sorted({node.split("::", 1)[0] for node in nodeids}),
++            "observations": {node: per_test[node] for node in nodeids},
+         })
++
++    if anomalies or any(g["status"] != "MATCHED" for g in groups):
++        status = "UNKNOWN"
++    elif groups:
++        status = "MATCHED"
++    else:
++        status = "NO_FAILURES_OBSERVED"
+     return {
+         "schema": SCHEMA,
++        "authority": "DIAGNOSTIC_ONLY",
++        "final_verdict": False,
++        "full_suite_required": True,
++        "status": status,
++        "anomalies": anomalies,
++        "summary_counts": counts,
+         "failed_count": len(observed),
+         "group_count": len(groups),
+         "groups": groups,
+         "log_sha256": hashlib.sha256(log.encode("utf-8")).hexdigest(),
+-        "authority": "DIAGNOSTIC_ONLY",
+     }
+ 
+ 
+-def targeted_nodeids(report: dict[str, Any]) -> list[str]:
+-    """Validated, deduplicated node IDs; raises ValueError (fail closed)."""
++def targeted_nodeids(report: dict[str, Any], test_root: Path | str) -> list[str]:
++    """Validated, contained, deduplicated node IDs; raises ValueError (fail closed)."""
+     if not isinstance(report, dict) or report.get("schema") != SCHEMA or not isinstance(report.get("groups"), list):
+         raise ValueError("unsupported failure triage report schema")
++    if report.get("authority") != "DIAGNOSTIC_ONLY" or report.get("full_suite_required") is not True:
++        raise ValueError("failure triage report does not declare DIAGNOSTIC_ONLY / full_suite_required")
+     nodeids: set[str] = set()
+     for group in report["groups"]:
+         tests = group.get("tests") if isinstance(group, dict) else None
+         if not isinstance(tests, list):
+             raise ValueError("failure triage group has no test list")
+         for nodeid in tests:
+-            if not isinstance(nodeid, str) or not is_safe_nodeid(nodeid):
+-                raise ValueError(f"refusing unsafe pytest node id: {nodeid!r}")
++            if not is_safe_nodeid(nodeid, test_root):
++                raise ValueError(f"refusing unsafe or uncontained pytest node id: {nodeid!r}")
+             nodeids.add(nodeid)
+     if len(nodeids) > MAX_TARGETED:
+         raise ValueError(f"too many failed node ids for a targeted rerun ({len(nodeids)} > {MAX_TARGETED})")
+     return sorted(nodeids)
+ 
+ 
+-def run_targeted(report: dict[str, Any], *, python: str = sys.executable) -> int:
+-    nodeids = targeted_nodeids(report)
++def _emit_verdict(verdict: str, nodeids: list[str], returncode: int | None, exit_code: int) -> int:
++    print("TRIAGE_DIAGNOSTIC " + json.dumps({
++        "authority": "DIAGNOSTIC_ONLY", "final_verdict": False, "full_suite_required": True,
++        "verdict": verdict, "nodeids": nodeids, "pytest_returncode": returncode,
++        "exit_code": exit_code,
++    }, sort_keys=True), flush=True)
++    return exit_code
++
++
++def run_targeted(report: dict[str, Any], *, test_root: Path | str = ROOT,
++                 python: str = sys.executable, runner=subprocess.run) -> int:
++    """Rerun failed node ids. Never returns 0 (see module docstring)."""
++    try:
++        nodeids = targeted_nodeids(report, test_root)
++    except (ValueError, TypeError) as exc:
++        print(f"TRIAGE_INVALID_REPORT {exc}", file=sys.stderr)
++        return _emit_verdict("INVALID_REPORT", [], None, EXIT_INVALID_REPORT)
+     if not nodeids:
+-        print("NO_TARGETED_TESTS (targeted rerun is not evidence; run the full suite)")
+-        return 0
+-    print("TARGETED_NODEIDS " + json.dumps(nodeids), flush=True)
+-    command = [python, *FULL_PYTEST_COMMAND[1:], "--tb=short", *nodeids]
+-    return subprocess.run(command, check=False).returncode
++        return _emit_verdict("NO_TARGETS_RUN_FULL_SUITE", [], None, EXIT_NO_TARGETS)
++    command = [python, "-B", *FULL_PYTEST_COMMAND[1:], "-p", "no:cacheprovider", "--tb=short", *nodeids]
++    try:
++        proc = runner(command, check=False, cwd=str(test_root), timeout=TARGETED_TIMEOUT_SECONDS)
++    except subprocess.TimeoutExpired:
++        return _emit_verdict("TARGETED_TIMEOUT", nodeids, None, EXIT_TARGETED_TIMEOUT)
++    returncode = getattr(proc, "returncode", None)
++    if type(returncode) is int and returncode == 0:
++        return _emit_verdict("TARGETED_PASS_NOT_FINAL", nodeids, 0, EXIT_TARGETED_PASS_NOT_FINAL)
++    return _emit_verdict("TARGETED_FAIL", nodeids, returncode if type(returncode) is int else None,
++                         EXIT_TARGETED_FAIL)
+ 
+ 
+ def main(argv: list[str] | None = None) -> int:
+@@ -197,14 +309,20 @@ def main(argv: list[str] | None = None) -> int:
+     parser.add_argument("log", nargs="?", help="pytest log to fingerprint")
+     parser.add_argument("--output", help="write JSON report to this path")
+     parser.add_argument("--input", help="existing JSON report for --run-targeted")
++    parser.add_argument("--test-root", default=str(ROOT), help="repository root for node id containment")
+     parser.add_argument("--run-targeted", action="store_true",
+-                        help="rerun only failed node IDs; never overrides the original CI verdict")
++                        help="rerun only failed node IDs; never exits 0 (see docstring)")
+     parser.add_argument("--summary", action="store_true", help="print one line per group instead of JSON")
+     args = parser.parse_args(argv)
+     if args.run_targeted:
+         if not args.input:
+             parser.error("--run-targeted requires --input")
+-        return run_targeted(json.loads(Path(args.input).read_text(encoding="utf-8")))
++        try:
++            report = json.loads(Path(args.input).read_text(encoding="utf-8"))
++        except (OSError, ValueError) as exc:
++            print(f"TRIAGE_INVALID_REPORT {exc}", file=sys.stderr)
++            return _emit_verdict("INVALID_REPORT", [], None, EXIT_INVALID_REPORT)
++        return run_targeted(report, test_root=args.test_root)
+     if not args.log:
+         parser.error("a pytest log is required unless --run-targeted is used")
+     report = parse_failures(Path(args.log).read_text(encoding="utf-8", errors="replace"))
+@@ -212,12 +330,15 @@ def main(argv: list[str] | None = None) -> int:
+     if args.output:
+         Path(args.output).write_text(rendered, encoding="utf-8")
+     if args.summary:
++        print(f"# {report['status']} DIAGNOSTIC_ONLY failed={report['failed_count']} "
++              f"groups={report['group_count']} anomalies={report['anomalies']}")
+         for group in report["groups"]:
+             frame = group["root_frame"]
+-            print(f"{group['fingerprint'][7:19]} {group['status']:7} {len(group['tests']):3} "
++            print(f"{group['fingerprint'][7:19]} {group['status']:7} {len(group['tests']):3} {group['kind']} "
+                   f"{group['exception_type']} @ {frame['file']}:{frame['line']} ({frame['function']})")
+     else:
+         print(rendered, end="")
++    # Parsing succeeded; this is not a test verdict (the report says so).
+     return 0
+ 
+ 
+diff --git a/tests/test_ci_failure_triage.py b/tests/test_ci_failure_triage.py
+index 214cc19..e524c84 100644
+--- a/tests/test_ci_failure_triage.py
++++ b/tests/test_ci_failure_triage.py
+@@ -1,12 +1,24 @@
+ from __future__ import annotations
+ 
++import json
++import os
++import subprocess
++import sys
++from pathlib import Path
++
+ import pytest
+ 
+-from core.targeted_test_selection import is_safe_nodeid
++from core.targeted_test_selection import is_safe_nodeid, select_pytest_targets
++from scripts import ci_failure_triage as triage
+ from scripts.ci_failure_triage import SCHEMA, parse_failures, targeted_nodeids
+ 
+-# AIOS-CONTRACT: triage groups are DIAGNOSTIC_ONLY; never PASS/repair evidence
++# AIOS-CONTRACT: triage output is DIAGNOSTIC_ONLY; never PASS/repair evidence
++# AIOS-CONTRACT: --run-targeted never exits 0; full suite stays mandatory
+ # AIOS-REGRESSION: shared raise site groups; unrelated test assertions do not merge
++# AIOS-REGRESSION: collection/interrupted/internal/truncated logs are UNKNOWN
++
++REPO = Path(__file__).resolve().parents[1]
++THIS = "tests/test_ci_failure_triage.py"
+ 
+ SHARED_ROOT = """=================================== FAILURES ===================================
+ ___________________ test_alpha ___________________
+@@ -33,15 +45,23 @@ FAILED tests/test_beta.py::test_beta - core.blackbox_contract.ContractError: dif
+ FAILED tests/test_gamma.py::test_gamma - AssertionError: assert 1 == 2
+ FAILED tests/test_delta.py::test_delta - AssertionError: assert 3 == 4
+ FAILED tests/test_delta.py::test_delta - AssertionError: assert 3 == 4
++4 failed, 10 passed in 1.00s
+ """
+ 
+ 
++def _report(tests):
++    return {"schema": SCHEMA, "authority": "DIAGNOSTIC_ONLY", "full_suite_required": True,
++            "groups": [{"tests": list(tests)}]}
++
++
++# ---- grouping -----------------------------------------------------------
++
+ def test_shared_root_frame_groups_and_unrelated_assertions_stay_separate():
+     report = parse_failures(SHARED_ROOT)
+-    assert report["schema"] == SCHEMA
+-    assert report["authority"] == "DIAGNOSTIC_ONLY"
+-    assert report["failed_count"] == 4
+-    assert report["group_count"] == 3
++    assert report["schema"] == SCHEMA and report["authority"] == "DIAGNOSTIC_ONLY"
++    assert report["final_verdict"] is False and report["full_suite_required"] is True
++    assert report["status"] == "MATCHED" and report["anomalies"] == []
++    assert report["failed_count"] == 4 and report["group_count"] == 3
+     shared = report["groups"][0]
+     assert shared["tests"] == ["tests/test_alpha.py::test_alpha", "tests/test_beta.py::test_beta"]
+     assert shared["exception_type"] == "ContractError"
+@@ -60,50 +80,245 @@ core/x.py:3: in f
+ E   KeyError: b
+ FAILED tests/test_a.py::test_a
+ FAILED tests/test_b.py::test_b
++2 failed in 0.1s
+ """
+     assert parse_failures(log)["group_count"] == 2
+ 
+ 
+ def test_missing_traceback_is_unknown_and_never_merged():
+-    log = "FAILED tests/test_a.py::test_a\nFAILED tests/test_b.py::test_b\n"
+-    report = parse_failures(log)
++    report = parse_failures("FAILED tests/test_a.py::test_a\nFAILED tests/test_b.py::test_b\n2 failed in 0.1s\n")
+     assert report["group_count"] == 2
+     assert {g["status"] for g in report["groups"]} == {"UNKNOWN"}
++    assert report["status"] == "UNKNOWN"
++
++
++def test_summary_exception_used_when_section_missing():
++    group = parse_failures("FAILED tests/test_a.py::TestX::test_y[1-2] - RuntimeError: boom\n1 failed in 0.1s\n")["groups"][0]
++    assert group["exception_type"] == "RuntimeError" and group["status"] == "UNKNOWN"
++
++
++def test_parametrized_nodeid_with_spaces_is_kept_whole():
++    report = parse_failures("FAILED tests/test_a.py::test_p[a b] - ValueError: v\n1 failed in 0.1s\n")
++    assert report["groups"][0]["tests"] == ["tests/test_a.py::test_p[a b]"]
++
++
++def test_raises_mismatch_actual_message_is_recorded_for_humans_only():
++    log = """___ test_r ___
++tests/test_r.py:9: in test_r
++E   AssertionError: Regex pattern did not match.
++E     Expected regex: 'x'
++E     Actual message: 'targeted test fingerprint digests are malformed'
++FAILED tests/test_r.py::test_r - AssertionError: Regex pattern did not match.
++1 failed in 0.1s
++"""
++    group = parse_failures(log)["groups"][0]
++    assert group["observations"]["tests/test_r.py::test_r"]["raises_actual_message"] == \
++        "'targeted test fingerprint digests are malformed'"
++
+ 
++# ---- collection errors and UNKNOWN handling ------------------------------
+ 
+-def test_summary_exception_used_when_section_missing_and_collection_errors_kept():
+-    log = ("ERROR tests/test_c.py - ModuleNotFoundError: No module named 'zz'\n"
+-           "FAILED tests/test_a.py::TestX::test_y[1-2] - RuntimeError: boom\n")
++COLLECTION_ERROR = """==================================== ERRORS ====================================
++_____________________ ERROR collecting tests/test_broken.py _____________________
++ImportError while importing test module '/repo/tests/test_broken.py'.
++tests/test_broken.py:3: in <module>
++    from core.missing import thing
++E   ModuleNotFoundError: No module named 'core.missing'
++=========================== short test summary info ============================
++ERROR tests/test_broken.py - ModuleNotFoundError: No module named 'core.missing'
++!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
++1 error in 0.20s
++"""
++
++
++def test_collection_error_is_grouped_and_interrupted_session_is_unknown():
++    report = parse_failures(COLLECTION_ERROR)
++    group = report["groups"][0]
++    assert group["kind"] == "COLLECTION_ERROR"
++    assert group["exception_type"] == "ModuleNotFoundError"
++    assert group["root_frame"]["file"] == "tests/test_broken.py"
++    assert group["tests"] == ["tests/test_broken.py"]
++    # Other tests never ran: the session as a whole cannot be MATCHED.
++    assert "SESSION_INTERRUPTED" in report["anomalies"]
++    assert report["status"] == "UNKNOWN"
++
++
++def test_setup_error_and_teardown_error_on_failed_test_are_distinguished():
++    log = """==================================== ERRORS ====================================
++___________________ ERROR at setup of test_s ___________________
++tests/conftest.py:4: in fixture_x
++E   RuntimeError: fixture broke
++___________________ ERROR at teardown of test_t ___________________
++core/cleanup.py:8: in close
++E   OSError: busy
++=================================== FAILURES ===================================
++___________________ test_t ___________________
++tests/test_t.py:2: in test_t
++E   AssertionError: nope
++=========================== short test summary info ============================
++FAILED tests/test_t.py::test_t - AssertionError: nope
++ERROR tests/test_s.py::test_s - RuntimeError: fixture broke
++ERROR tests/test_t.py::test_t - OSError: busy
++1 failed, 2 errors in 0.3s
++"""
++    report = parse_failures(log)
++    assert report["anomalies"] == [] and report["status"] == "MATCHED"
++    by_test = {g["tests"][0]: g for g in report["groups"]}
++    assert by_test["tests/test_s.py::test_s"]["kind"] == "SETUP_OR_TEARDOWN_ERROR"
++    assert by_test["tests/test_s.py::test_s"]["exception_type"] == "RuntimeError"
++    assert by_test["tests/test_t.py::test_t"]["observations"]["tests/test_t.py::test_t"]["outcomes"] == \
++        ["ERROR", "FAILED"]
++
++
++@pytest.mark.parametrize("log, anomaly", [
++    ("FAILED tests/test_a.py::test_a - ValueError: v\n", "NO_FINAL_SUMMARY"),          # truncated/killed
++    ("FAILED tests/test_a.py::test_a - ValueError: v\n2 failed in 1s\n", "COUNT_MISMATCH"),
++    ("INTERNALERROR> Traceback (most recent call last):\n1 passed in 1s\n", "PYTEST_INTERNAL_ERROR"),
++    ("============================ no tests ran in 0.01s =============================\n", "NO_TESTS_RAN"),
++    ("", "NO_FINAL_SUMMARY"),
++    ("workflow completed with warnings only\n", "NO_FINAL_SUMMARY"),
++])
++def test_incomplete_or_abnormal_logs_are_unknown(log, anomaly):
+     report = parse_failures(log)
+-    types = {g["tests"][0]: g["exception_type"] for g in report["groups"]}
+-    assert types == {"tests/test_c.py": "ModuleNotFoundError",
+-                     "tests/test_a.py::TestX::test_y[1-2]": "RuntimeError"}
++    assert any(item.startswith(anomaly) for item in report["anomalies"])
++    assert report["status"] == "UNKNOWN"
+ 
+ 
+-def test_no_failures_produces_empty_groups():
++def test_no_failures_is_not_pass():
+     report = parse_failures("3 passed in 0.2s")
+     assert report["failed_count"] == 0 and report["groups"] == []
++    assert report["status"] == "NO_FAILURES_OBSERVED"
++    assert "PASS" not in json.dumps(report)
++
+ 
++def test_rejects_non_text_log():
++    with pytest.raises(TypeError):
++        parse_failures(b"FAILED")
++
++
++# ---- node id safety: syntax + containment + symlinks ---------------------
+ 
+ @pytest.mark.parametrize("bad", [
+     "../tests/test_a.py::t", "tests/../core/x.py", "/abs/tests/test_a.py",
+-    "tests/test_a.py::t; rm -rf /", "tests/test_a.py::t\n", "-p evil", 5,
++    "tests/test_a.py::t; rm -rf /", "tests/test_a.py::t\n", "-p evil", 5, None,
++    "tests/test_does_not_exist.py::t",
+ ])
+-def test_targeted_rerun_refuses_unsafe_nodeids(bad):
+-    report = {"schema": SCHEMA, "groups": [{"tests": [bad]}]}
++def test_unsafe_or_missing_nodeids_are_refused(bad):
++    assert not is_safe_nodeid(bad, REPO)
+     with pytest.raises(ValueError):
+-        targeted_nodeids(report)
+-    assert not is_safe_nodeid(bad)
++        targeted_nodeids(_report([bad]), REPO)
++
++
++def test_is_safe_nodeid_requires_test_root():
++    with pytest.raises(TypeError):
++        is_safe_nodeid(THIS + "::t", None)
++    assert is_safe_nodeid(THIS + "::test_x", REPO)
++
++
++def _symlink_or_skip(link: Path, target: Path) -> None:
++    try:
++        link.symlink_to(target)
++    except (OSError, NotImplementedError):
++        pytest.skip("symlinks unavailable")
++
+ 
++def test_symlinked_test_file_escaping_root_is_refused(tmp_path):
++    root = tmp_path / "repo"
++    (root / "tests").mkdir(parents=True)
++    outside = tmp_path / "outside.py"
++    outside.write_text("def test_x(): pass\n")
++    _symlink_or_skip(root / "tests" / "test_link.py", outside)
++    assert not is_safe_nodeid("tests/test_link.py::test_x", root)
++    assert select_pytest_targets(
++        {"status": "MATCHED", "failed_nodeids": ["tests/test_link.py::test_x"]}, root)["mode"] == "FULL_SUITE"
+ 
+-def test_targeted_rerun_rejects_wrong_schema_and_caps_size():
++
++def test_symlinked_directory_component_inside_root_is_refused(tmp_path):
++    root = tmp_path / "repo"
++    (root / "real").mkdir(parents=True)
++    (root / "real" / "test_r.py").write_text("def test_x(): pass\n")
++    _symlink_or_skip(root / "tests", root / "real")
++    assert not is_safe_nodeid("tests/test_r.py::test_x", root)
++
++
++def test_directory_is_not_a_test_file(tmp_path):
++    (tmp_path / "tests" / "test_dir.py").mkdir(parents=True)
++    assert not is_safe_nodeid("tests/test_dir.py::t", tmp_path)
++
++
++def test_targeted_report_must_declare_diagnostic_only():
+     with pytest.raises(ValueError, match="schema"):
+-        targeted_nodeids({"schema": "other", "groups": []})
+-    many = {"schema": SCHEMA, "groups": [{"tests": [f"tests/test_a.py::t{i}" for i in range(51)]}]}
++        targeted_nodeids({"schema": "aios.ci-failure-triage/v1", "groups": []}, REPO)
++    with pytest.raises(ValueError, match="DIAGNOSTIC_ONLY"):
++        targeted_nodeids({"schema": SCHEMA, "groups": [], "authority": "TRUSTED",
++                          "full_suite_required": True}, REPO)
++    with pytest.raises(ValueError, match="DIAGNOSTIC_ONLY"):
++        targeted_nodeids({"schema": SCHEMA, "groups": [], "authority": "DIAGNOSTIC_ONLY",
++                          "full_suite_required": False}, REPO)
++    many = _report([f"{THIS}::t{i}" for i in range(51)])
+     with pytest.raises(ValueError, match="too many"):
+-        targeted_nodeids(many)
++        targeted_nodeids(many, REPO)
+ 
+ 
+-def test_targeted_nodeids_dedupe_and_sort_across_groups():
+-    report = parse_failures(SHARED_ROOT)
+-    assert targeted_nodeids(report) == sorted({t for g in report["groups"] for t in g["tests"]})
++# ---- --run-targeted exit status is never 0 ------------------------------
++
++class _Proc:
++    def __init__(self, returncode):
++        self.returncode = returncode
++
++
++@pytest.mark.parametrize("returncode, expected", [
++    (0, triage.EXIT_TARGETED_PASS_NOT_FINAL),
++    (1, triage.EXIT_TARGETED_FAIL),
++    (5, triage.EXIT_TARGETED_FAIL),
++    (False, triage.EXIT_TARGETED_FAIL),   # look-alike zero is not a PASS
++    (None, triage.EXIT_TARGETED_FAIL),
++])
++def test_run_targeted_never_exits_zero(returncode, expected, capsys):
++    seen = {}
++
++    def runner(command, **kwargs):
++        seen["command"], seen["kwargs"] = command, kwargs
++        return _Proc(returncode)
++
++    code = triage.run_targeted(_report([THIS + "::test_x"]), test_root=REPO, runner=runner)
++    assert code == expected and code != 0
++    assert seen["command"][-1] == THIS + "::test_x" and seen["kwargs"]["cwd"] == str(REPO)
++    verdict = json.loads(capsys.readouterr().out.split("TRIAGE_DIAGNOSTIC ", 1)[1])
++    assert verdict["final_verdict"] is False and verdict["full_suite_required"] is True
++    assert "PASS" not in verdict["verdict"] or verdict["verdict"] == "TARGETED_PASS_NOT_FINAL"
++
++
++def test_run_targeted_timeout_and_invalid_report_and_empty_are_nonzero():
++    def timeout_runner(command, **kwargs):
++        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
++
++    assert triage.run_targeted(_report([THIS + "::t"]), test_root=REPO,
++                               runner=timeout_runner) == triage.EXIT_TARGETED_TIMEOUT
++    assert triage.run_targeted({"schema": "bad"}, test_root=REPO) == triage.EXIT_INVALID_REPORT
++    assert triage.run_targeted(_report([]), test_root=REPO) == triage.EXIT_NO_TARGETS
++    assert 0 not in {triage.EXIT_TARGETED_PASS_NOT_FINAL, triage.EXIT_TARGETED_FAIL,
++                     triage.EXIT_NO_TARGETS, triage.EXIT_INVALID_REPORT, triage.EXIT_TARGETED_TIMEOUT}
++
++
++def test_cli_targeted_pass_is_not_shell_success(tmp_path):
++    """End to end: a real passing targeted rerun must not satisfy `&&`."""
++    passing = tmp_path / "repo" / "tests" / "test_ok.py"
++    passing.parent.mkdir(parents=True)
++    passing.write_text("def test_ok():\n    assert True\n")
++    report = tmp_path / "report.json"
++    report.write_text(json.dumps(_report(["tests/test_ok.py::test_ok"])))
++    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_")}
++    proc = subprocess.run(
++        [sys.executable, "-B", str(REPO / "scripts" / "ci_failure_triage.py"),
++         "--run-targeted", "--input", str(report), "--test-root", str(tmp_path / "repo")],
++        capture_output=True, text=True, env=env, timeout=300,
++    )
++    assert proc.returncode == triage.EXIT_TARGETED_PASS_NOT_FINAL, proc.stdout + proc.stderr
++    assert "TARGETED_PASS_NOT_FINAL" in proc.stdout
++
++
++def test_cli_rejects_unreadable_report(tmp_path):
++    bad = tmp_path / "r.json"
++    bad.write_text("{not json")
++    assert triage.main(["--run-targeted", "--input", str(bad)]) == triage.EXIT_INVALID_REPORT
+-- 
+2.43.0
+
+
+From ccf99b0fe1b8a1fed69649d45f271cf11d55c5c8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:38:54 +0000
+Subject: [PATCH 11/14] docs(audit): record review follow-up evidence and
+ BLOCKED items
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md | 26 ++++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md b/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
+index d43388a..3f3f75f 100644
+--- a/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
++++ b/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
+@@ -402,3 +402,29 @@ Still open (unchanged, not resolved by this work): scheduler/wake loop,
+ timer-to-worker dispatch, outbox, FreeHand sandbox evidence, F7 trust anchor
+ and key custody. Bool-vs-int equality on persisted `attempt` fields in
+ gateway_effect_adapter/effect_authority/runtime is unaudited.
++
++
++## 17. Review follow-up: diagnostic-only triage, containment, exact counters (2026-12-09)
++
++Local developer-environment execution only (Linux, CPython 3.13, pytest 9.1,
++HARNESS_GATEWAY_CLI = harness-gateway ec6a2b5). No CI pipeline ran for these
++commits; nothing here is a CI PASS claim.
++
++- `scripts/ci_failure_triage.py` is DIAGNOSTIC_ONLY. `--run-targeted` never
++  exits 0 (targeted PASS exits 10, TARGETED_PASS_NOT_FINAL). Reports carry
++  `final_verdict: false` and `full_suite_required: true`; a session that was
++  interrupted, truncated, internally errored or count-inconsistent is UNKNOWN.
++- `is_safe_nodeid(nodeid, test_root)` now enforces containment and rejects
++  symlinked components, sharing one helper with `select_pytest_targets`.
++- Exact-type audit of attempt / fence / generation / execution fences across
++  gateway_effect_adapter, effect_authority, runtime, repair_reconcile found
++  and fixed bool/float look-alike acceptance, including a Gateway response
++  with `replayed=1, execute_allowed=True` being treated as a fresh executable
++  attempt. Pre-existing `int(current["attempt"])` sites in effect_authority
++  operate only on effects already validated as exact ints by
++  `_validate_persisted_effect`; they were left unchanged.
++
++Still BLOCKED, unchanged by this work and not to be marked resolved without
++independent evidence: F7 trust anchor, HMAC/Ed25519 key custody (KMS/HSM +
++external append-only high-water anchor), FreeHand OS sandbox isolation,
++scheduler/wake loop, timer-to-worker dispatch, outbox.
+-- 
+2.43.0
+
+
+From be365203042dc523abefc4fbe7ec3d84d1a5f2bf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:50:46 +0000
+Subject: [PATCH 12/14] fix(gateway): exact-int fence/attempt before retry
+ arithmetic; exact-bool replayed
+
+- gateway_retry_dispatch validates current attempt_fence and attempt as
+  exact positive ints before computing prior+1 (independent of the
+  loader's validation; tested with a simulated loader regression)
+- GatewayCLITransport.begin_effect requires replayed to be an exact bool,
+  matching retry_effect (missing/0/1/'false' were accepted at method level)
+- direct GatewayCLITransport.begin_effect/retry_effect tests and persisted
+  state tests for fence True/1.0/0/'1'
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ core/effect_authority.py          |   8 ++-
+ core/gateway_effect_adapter.py    |   4 +-
+ tests/test_exact_type_counters.py | 104 ++++++++++++++++++++++++++++++
+ 3 files changed, 113 insertions(+), 3 deletions(-)
+
+diff --git a/core/effect_authority.py b/core/effect_authority.py
+index cda92d1..56e1343 100644
+--- a/core/effect_authority.py
++++ b/core/effect_authority.py
+@@ -357,6 +357,12 @@ def gateway_retry_dispatch(aios_dir, effect_id, actor, provider, gateway_attempt
+     current, contract = _load_owned_effect(aios_dir, effect_id, actor, "Gateway retry dispatch")
+     if current.get("state") != "UNKNOWN" or current.get("gateway_attempt_id") is None:
+         raise TransitionError("Gateway retry requires the exact current Gateway-backed UNKNOWN effect")
++    # Defense in depth: the loader validates this too, but the fence feeds
++    # arithmetic below (prior_fence + 1); never compute on a bool/float.
++    if not is_exact_int(current.get("attempt_fence"), minimum=1):
++        raise TransitionError("persisted Gateway attempt fence must be an exact positive integer")
++    if not is_exact_int(current.get("attempt"), minimum=1):
++        raise TransitionError("persisted effect attempt must be an exact positive integer")
+     permit_id = retry_permit.get("permit_id")
+     if not isinstance(permit_id, str) or not re.fullmatch(r"GRP-[0-9a-f]{32}", permit_id):
+         raise TransitionError("Gateway retry permit identity is invalid")
+@@ -384,7 +390,7 @@ def gateway_retry_dispatch(aios_dir, effect_id, actor, provider, gateway_attempt
+             or evidence.get("execution_state") != "NOT_SUBMITTED"
+             or evidence.get("reconciliation_outcome") != "PROVEN_NOT_SUBMITTED"):
+         raise TransitionError("Gateway retry reconciliation evidence is not bound to the current effect/receipt")
+-    attempt = int(current["attempt"]) + 1
++    attempt = current["attempt"] + 1
+     attempt_id = _attempt_id(effect_id, attempt)
+     gateway_fields = {
+         "gateway_attempt_id": gateway_attempt.get("attempt_id"),
+diff --git a/core/gateway_effect_adapter.py b/core/gateway_effect_adapter.py
+index 33c2c49..a425c3e 100644
+--- a/core/gateway_effect_adapter.py
++++ b/core/gateway_effect_adapter.py
+@@ -236,8 +236,8 @@ class GatewayCLITransport:
+ 
+     def begin_effect(self, *, ticket: str, target_sha: str) -> dict[str, object]:
+         effect = self.request("BEGIN_EFFECT", ticket=ticket, target_sha=target_sha)["effect"]
+-        if not is_exact_bool(effect.get("execute_allowed")):
+-            raise GatewayTransportError("Gateway attempt response lacks execute_allowed fence")
++        if not is_exact_bool(effect.get("execute_allowed")) or not is_exact_bool(effect.get("replayed")):
++            raise GatewayTransportError("Gateway attempt response lacks execution/replay fence")
+         if effect.get("replayed") is True and effect.get("execute_allowed") is not False:
+             raise GatewayTransportError("replayed Gateway attempt cannot be executable")
+         return effect
+diff --git a/tests/test_exact_type_counters.py b/tests/test_exact_type_counters.py
+index aef7a91..b1e9689 100644
+--- a/tests/test_exact_type_counters.py
++++ b/tests/test_exact_type_counters.py
+@@ -189,3 +189,107 @@ def test_reconcile_attempt_binding_must_be_exact_positive_int(tmp_path, monkeypa
+     kwargs["proposals"][0]["attempt"] = proposal_attempt
+     with pytest.raises(TransitionError, match="attempt binding mismatch"):
+         reconcile_repair(aios, **kwargs)
++
++
++# ---- GatewayCLITransport: direct method tests ------------------------------
++
++from core.gateway_effect_adapter import GatewayCLITransport  # noqa: E402
++
++_GOVERNANCE = {key: "sha256:" + key for key in (
++    "policy", "evidence_criteria", "promotion_criteria", "terminal_conditions", "trust_roots")}
++
++
++def _cli_transport(tmp_path, response):
++    transport = GatewayCLITransport(cli_path=tmp_path / "unused_cli.py", state_path=tmp_path / "state.json",
++                                    human_identity="human:test", governance=_GOVERNANCE)
++    calls = []
++
++    def fake_request(command, **fields):
++        calls.append(command)
++        return {"effect": dict(response)}
++
++    transport.request = fake_request
++    return transport, calls
++
++
++@pytest.mark.parametrize("replayed, execute_allowed", [
++    (None, True), (0, True), (1, False), ("false", True), (False, 1), (True, 0),
++])
++def test_cli_begin_effect_requires_exact_bool_fences(tmp_path, replayed, execute_allowed):
++    response = {"execute_allowed": execute_allowed}
++    if replayed is not None:
++        response["replayed"] = replayed
++    transport, calls = _cli_transport(tmp_path, response)
++    with pytest.raises(GatewayTransportError, match="execution/replay fence"):
++        transport.begin_effect(ticket="T-1", target_sha="sha256:t")
++    assert calls == ["BEGIN_EFFECT"]
++
++
++def test_cli_begin_effect_rejects_executable_replay_and_accepts_exact_bools(tmp_path):
++    transport, _ = _cli_transport(tmp_path, {"replayed": True, "execute_allowed": True})
++    with pytest.raises(GatewayTransportError, match="cannot be executable"):
++        transport.begin_effect(ticket="T-1", target_sha="sha256:t")
++    for replayed, execute_allowed in ((False, True), (True, False)):
++        transport, _ = _cli_transport(tmp_path, {"replayed": replayed, "execute_allowed": execute_allowed})
++        effect = transport.begin_effect(ticket="T-1", target_sha="sha256:t")
++        assert effect["replayed"] is replayed and effect["execute_allowed"] is execute_allowed
++
++
++@pytest.mark.parametrize("replayed, execute_allowed", [(None, True), (0, True), (False, 1), (1, False)])
++def test_cli_retry_effect_requires_exact_bool_fences(tmp_path, replayed, execute_allowed):
++    response = {"execute_allowed": execute_allowed}
++    if replayed is not None:
++        response["replayed"] = replayed
++    transport, calls = _cli_transport(tmp_path, response)
++    with pytest.raises(GatewayTransportError, match="execution/replay fence"):
++        transport.retry_effect(ticket="T-1", retry_permit={})
++    assert calls == ["RETRY_EFFECT"]
++
++
++# ---- gateway_retry_dispatch: persisted fence/attempt before arithmetic ----
++
++def _persist(tmp_path, effect_id, **changes):
++    path = tmp_path / "effects" / (effect_id + ".json")
++    record = json.loads(path.read_text())
++    record.update(changes)
++    path.write_text(json.dumps(record))
++    return record
++
++
++@pytest.mark.parametrize("fence", [True, 1.0, 0, "1"])
++def test_gateway_retry_dispatch_rejects_non_int_persisted_fence(tmp_path, fence):
++    fixture = gw._gateway_retry_fixture(tmp_path)
++    effect_id = fixture[2]["effect_id"]
++    before = _persist(tmp_path, effect_id, attempt_fence=fence)
++    with pytest.raises(TransitionError, match="fence"):
++        effect_authority.gateway_retry_dispatch(
++            str(tmp_path), effect_id, "aios", "try.repair",
++            {"execute_allowed": True, "replayed": False}, {"permit_id": "GRP-" + "0" * 32},
++            signer=object())
++    assert json.loads((tmp_path / "effects" / (effect_id + ".json")).read_text()) == before
++
++
++@pytest.mark.parametrize("field, value, message", [
++    ("attempt_fence", True, "attempt fence must be an exact positive integer"),
++    ("attempt_fence", 1.0, "attempt fence must be an exact positive integer"),
++    ("attempt", True, "attempt must be an exact positive integer"),
++    ("attempt", 1.0, "attempt must be an exact positive integer"),
++])
++def test_gateway_retry_dispatch_guards_arithmetic_even_if_loader_regresses(tmp_path, monkeypatch,
++                                                                           field, value, message):
++    """Defense in depth: the explicit pre-arithmetic check holds independently
++    of _validate_persisted_effect (simulated regression of the loader)."""
++    fixture = gw._gateway_retry_fixture(tmp_path)
++    effect_id = fixture[2]["effect_id"]
++    real_load = effect_authority._load_owned_effect
++
++    def permissive_load(aios_dir, eid, actor, label):
++        current, contract = real_load(aios_dir, eid, actor, label)
++        return {**current, field: value}, contract
++
++    monkeypatch.setattr(effect_authority, "_load_owned_effect", permissive_load)
++    with pytest.raises(TransitionError, match=message):
++        effect_authority.gateway_retry_dispatch(
++            str(tmp_path), effect_id, "aios", "try.repair",
++            {"execute_allowed": True, "replayed": False}, {"permit_id": "GRP-" + "0" * 32},
++            signer=object())
+-- 
+2.43.0
+
+
+From 8685171627355046fd10235610e880ddd1b1ec66 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:50:47 +0000
+Subject: [PATCH 13/14] fix(ci): triage keeps per-phase FAILED/ERROR evidence;
+ parse mode never masks pytest status
+
+Parser (schema v3):
+- each FAILED/ERROR summary line is its own evidence item with its own
+  phase (call/collection/setup/teardown), section, exception type and root
+  frame; a FAILED call plus a teardown ERROR on one node no longer collapses
+  to the call section, so the teardown frame is kept
+- unattributable ERRORs get phase 'error' and an UNKNOWN root frame instead
+  of borrowing another phase's traceback
+- exact duplicate summary lines count once; evidence_count is checked
+  against the pytest final summary
+
+Parse-mode exit contract (parse_mode_exit):
+- no --pytest-exit-code: exit 20 (never 0)
+- --pytest-exit-code N != 0: exit N unchanged
+- --pytest-exit-code 0: exit 0 only if the log shows NO_FAILURES_OBSERVED
+  without anomalies, otherwise 21 (log contradicts exit status)
+- invalid codes (bool, <0, >255): 21
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ scripts/ci_failure_triage.py    | 151 +++++++++++++++++++++++---------
+ tests/test_ci_failure_triage.py | 125 ++++++++++++++++++++++++--
+ 2 files changed, 226 insertions(+), 50 deletions(-)
+
+diff --git a/scripts/ci_failure_triage.py b/scripts/ci_failure_triage.py
+index e257282..497dff2 100644
+--- a/scripts/ci_failure_triage.py
++++ b/scripts/ci_failure_triage.py
+@@ -6,6 +6,9 @@ DIAGNOSTIC_ONLY. Nothing this tool emits is trusted evidence:
+ * A grouping is a routing hint. Report ``status`` is never ``PASS``; the best
+   it can say is ``MATCHED`` (every failure attributed) or
+   ``NO_FAILURES_OBSERVED`` (which is not a PASS either).
++* Parse mode never masks the original pytest status (see parse_mode_exit):
++  without ``--pytest-exit-code`` it exits 20, with a non-zero code it exits
++  with that code unchanged.
+ * ``--run-targeted`` NEVER exits 0. A targeted PASS exits
+   ``EXIT_TARGETED_PASS_NOT_FINAL`` so no shell ``&&``, CI step or wrapper can
+   mistake it for the final verdict. The complete suite remains mandatory and
+@@ -34,7 +37,7 @@ if str(ROOT) not in sys.path:
+ 
+ from core.targeted_test_selection import FULL_PYTEST_COMMAND, is_safe_nodeid  # noqa: E402
+ 
+-SCHEMA = "aios.ci-failure-triage/v2"
++SCHEMA = "aios.ci-failure-triage/v3"
+ MAX_TARGETED = 50
+ TARGETED_TIMEOUT_SECONDS = 900
+ 
+@@ -45,6 +48,16 @@ EXIT_NO_TARGETS = 12
+ EXIT_INVALID_REPORT = 13
+ EXIT_TARGETED_TIMEOUT = 14
+ 
++# Parse-mode exit contract. Parsing a log is not a test verdict, so parse
++# mode never turns a failing pytest run into success:
++# * --pytest-exit-code N, N != 0      -> exit N (original failure propagates)
++# * --pytest-exit-code 0, log shows NO_FAILURES_OBSERVED -> exit 0 (this is
++#   pytest's own verdict passed through, not a triage claim)
++# * --pytest-exit-code 0, log shows failures/UNKNOWN -> EXIT_LOG_CONTRADICTS_EXIT
++# * no --pytest-exit-code             -> EXIT_PARSE_ONLY_NO_VERDICT (never 0)
++EXIT_PARSE_ONLY_NO_VERDICT = 20
++EXIT_LOG_CONTRADICTS_EXIT = 21
++
+ _RESULT_RE = re.compile(r"^(FAILED|ERROR)\s+(.+?)(?:\s+-\s+(.*))?$")
+ _HEADING_RE = re.compile(
+     r"^_{3,}\s+(?:(ERROR) (?:at (setup|teardown) of|collecting) )?(.*?)\s+_{3,}\s*$"
+@@ -139,16 +152,45 @@ def _sections(lines: list[str]) -> dict[str, list[str]]:
+     return sections
+ 
+ 
+-def _section_for(nodeid: str, outcome: str, sections: dict[str, list[str]]) -> list[str]:
++def _names(nodeid: str) -> list[str]:
+     path, _, rest = nodeid.partition("::")
+-    names = [n for n in (nodeid, rest, rest.replace("::", "."), rest.rsplit("::", 1)[-1], path) if n]
+-    phases = ("call",) if outcome == "FAILED" else ("collection", "setup", "teardown", "call")
+-    for phase in phases:
+-        for name in names:
+-            key = f"{phase}|{name}"
+-            if key in sections:
+-                return sections[key]
+-    return []
++    return [n for n in (nodeid, rest, rest.replace("::", "."), rest.rsplit("::", 1)[-1], path) if n]
++
++
++def _find_section(nodeid: str, phase: str, sections: dict[str, list[str]]) -> list[str] | None:
++    for name in _names(nodeid):
++        key = f"{phase}|{name}"
++        if key in sections:
++            return sections[key]
++    return None
++
++
++def _evidence_phases(nodeid: str, outcomes: list[str], sections: dict[str, list[str]]) -> list[str]:
++    """Assign each summary outcome of one node to its own pytest phase.
++
++    FAILED is always the call phase. An ERROR on a file-level id is a
++    collection error. Otherwise ERRORs are setup/teardown: a FAILED call
++    implies setup passed, so its ERROR is teardown; with no FAILED, ERRORs
++    are matched to setup first then teardown. Unattributable ERRORs keep
++    phase 'error' and an UNKNOWN root frame rather than borrowing another
++    phase's traceback.
++    """
++    phases: list[str] = []
++    has_failed = "FAILED" in outcomes
++    remaining = (["teardown"] if has_failed else ["setup", "teardown"])
++    for outcome in outcomes:
++        if outcome == "FAILED":
++            phases.append("call")
++        elif "::" not in nodeid:
++            phases.append("collection")
++        else:
++            chosen = next((ph for ph in remaining if _find_section(nodeid, ph, sections) is not None), None)
++            if chosen is None:
++                phases.append("error")
++            else:
++                remaining.remove(chosen)
++                phases.append(chosen)
++    return phases
+ 
+ 
+ def _final_counts(lines: list[str]) -> dict[str, int] | None:
+@@ -163,11 +205,17 @@ def _final_counts(lines: list[str]) -> dict[str, int] | None:
+     return None
+ 
+ 
++_PHASE_KIND = {"call": "TEST_FAILURE", "collection": "COLLECTION_ERROR",
++               "setup": "SETUP_ERROR", "teardown": "TEARDOWN_ERROR", "error": "ERROR_UNATTRIBUTED"}
++
++
+ def parse_failures(log: str) -> dict[str, Any]:
+     if not isinstance(log, str):
+         raise TypeError("pytest log must be text")
+     lines = log.replace("\r\n", "\n").splitlines()
+-    observed: dict[str, dict[str, Any]] = {}
++    # Every FAILED/ERROR summary line is its own evidence item. Exact
++    # duplicate lines (same node, outcome, detail) are de-duplicated.
++    summary: dict[str, list[tuple[str, str | None]]] = {}
+     for raw in lines:
+         match = _RESULT_RE.match(raw.strip())
+         if not match:
+@@ -175,9 +223,10 @@ def parse_failures(log: str) -> dict[str, Any]:
+         nodeid = match.group(2).replace("\\", "/")
+         if not nodeid.startswith(_TEST_PREFIXES):
+             continue
+-        entry = observed.setdefault(nodeid, {"outcomes": set(), "detail": None})
+-        entry["outcomes"].add(match.group(1))
+-        entry["detail"] = entry["detail"] or match.group(3)
++        item = (match.group(1), match.group(3))
++        bucket = summary.setdefault(nodeid, [])
++        if item not in bucket:
++            bucket.append(item)
+     sections = _sections(lines)
+ 
+     anomalies: list[str] = []
+@@ -188,39 +237,44 @@ def parse_failures(log: str) -> dict[str, Any]:
+     if any(_NO_TESTS_RE.match(line.strip()) for line in lines):
+         anomalies.append("NO_TESTS_RAN")
+     counts = _final_counts(lines)
++    evidence_total = sum(len(v) for v in summary.values())
+     if counts is None:
+         anomalies.append("NO_FINAL_SUMMARY")
+     else:
+         expected = counts.get("failed", 0) + counts.get("errors", 0)
+-        failed_lines = sum(len(e["outcomes"]) for e in observed.values())
+-        if expected != failed_lines:
+-            anomalies.append(f"COUNT_MISMATCH(summary={expected},observed={failed_lines})")
++        if expected != evidence_total:
++            anomalies.append(f"COUNT_MISMATCH(summary={expected},observed={evidence_total})")
+ 
+-    grouped: dict[str, list[str]] = defaultdict(list)
++    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+     details: dict[str, dict[str, Any]] = {}
+-    per_test: dict[str, dict[str, Any]] = {}
+-    for nodeid in sorted(observed):
+-        entry = observed[nodeid]
+-        outcome = "ERROR" if "ERROR" in entry["outcomes"] and "FAILED" not in entry["outcomes"] else "FAILED"
+-        section = _section_for(nodeid, outcome, sections)
+-        exception = _exception_type(section, entry["detail"])
+-        root = _root_frame(_frames(section), nodeid)
+-        kind = ("COLLECTION_ERROR" if outcome == "ERROR" and "::" not in nodeid
+-                else "SETUP_OR_TEARDOWN_ERROR" if outcome == "ERROR" else "TEST_FAILURE")
+-        key = {"exception": exception, "root_frame": f"{root['file']}:{root['line']}", "kind": kind}
+-        if root["kind"] == "UNKNOWN":
+-            key["nodeid"] = nodeid  # UNKNOWN is never merged
+-        fingerprint = "sha256:" + hashlib.sha256(
+-            json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+-        grouped[fingerprint].append(nodeid)
+-        details[fingerprint] = {"exception_type": exception, "root_frame": root, "kind": kind}
+-        per_test[nodeid] = {"outcomes": sorted(entry["outcomes"]),
+-                            "raises_actual_message": _raises_actual(section)}
++    for nodeid in sorted(summary):
++        items = summary[nodeid]
++        # FAILED first so phase assignment knows the call phase happened.
++        items = sorted(items, key=lambda it: (it[0] != "FAILED", it[0], it[1] or ""))
++        phases = _evidence_phases(nodeid, [o for o, _ in items], sections)
++        for (outcome, detail), phase in zip(items, phases):
++            section = _find_section(nodeid, phase, sections) if phase != "error" else None
++            section = section or []
++            exception = _exception_type(section, detail)
++            root = _root_frame(_frames(section), nodeid)
++            kind = _PHASE_KIND[phase]
++            key = {"exception": exception, "root_frame": f"{root['file']}:{root['line']}", "kind": kind}
++            if root["kind"] == "UNKNOWN":
++                key["nodeid"] = nodeid  # UNKNOWN is never merged
++            fingerprint = "sha256:" + hashlib.sha256(
++                json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
++            grouped[fingerprint].append({
++                "nodeid": nodeid, "outcome": outcome, "phase": phase,
++                "exception_type": exception, "root_frame": root,
++                "raises_actual_message": _raises_actual(section),
++            })
++            details[fingerprint] = {"exception_type": exception, "root_frame": root, "kind": kind}
+ 
+     groups = []
+-    for fingerprint, nodeids in sorted(grouped.items(), key=lambda kv: (-len(kv[1]), kv[0])):
++    for fingerprint, evidence in sorted(grouped.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+         info = details[fingerprint]
+         matched = info["root_frame"]["kind"] != "UNKNOWN" and info["exception_type"] != "UNKNOWN"
++        nodeids = sorted({item["nodeid"] for item in evidence})
+         groups.append({
+             "fingerprint": fingerprint,
+             "kind": info["kind"],
+@@ -229,7 +283,7 @@ def parse_failures(log: str) -> dict[str, Any]:
+             "status": "MATCHED" if matched else "UNKNOWN",
+             "tests": nodeids,
+             "test_files": sorted({node.split("::", 1)[0] for node in nodeids}),
+-            "observations": {node: per_test[node] for node in nodeids},
++            "evidence": sorted(evidence, key=lambda e: (e["nodeid"], e["phase"])),
+         })
+ 
+     if anomalies or any(g["status"] != "MATCHED" for g in groups):
+@@ -246,7 +300,8 @@ def parse_failures(log: str) -> dict[str, Any]:
+         "status": status,
+         "anomalies": anomalies,
+         "summary_counts": counts,
+-        "failed_count": len(observed),
++        "failed_count": len(summary),
++        "evidence_count": evidence_total,
+         "group_count": len(groups),
+         "groups": groups,
+         "log_sha256": hashlib.sha256(log.encode("utf-8")).hexdigest(),
+@@ -313,6 +368,8 @@ def main(argv: list[str] | None = None) -> int:
+     parser.add_argument("--run-targeted", action="store_true",
+                         help="rerun only failed node IDs; never exits 0 (see docstring)")
+     parser.add_argument("--summary", action="store_true", help="print one line per group instead of JSON")
++    parser.add_argument("--pytest-exit-code", type=int, default=None,
++                        help="exit status of the original pytest run; propagated unchanged when non-zero")
+     args = parser.parse_args(argv)
+     if args.run_targeted:
+         if not args.input:
+@@ -338,8 +395,20 @@ def main(argv: list[str] | None = None) -> int:
+                   f"{group['exception_type']} @ {frame['file']}:{frame['line']} ({frame['function']})")
+     else:
+         print(rendered, end="")
+-    # Parsing succeeded; this is not a test verdict (the report says so).
+-    return 0
++    return parse_mode_exit(report, args.pytest_exit_code)
++
++
++def parse_mode_exit(report: dict[str, Any], pytest_exit_code: Any) -> int:
++    """Exit status for parse mode; see the contract next to the EXIT_* codes."""
++    if pytest_exit_code is None:
++        return EXIT_PARSE_ONLY_NO_VERDICT
++    if type(pytest_exit_code) is not int or not 0 <= pytest_exit_code <= 255:
++        return EXIT_LOG_CONTRADICTS_EXIT
++    if pytest_exit_code != 0:
++        return pytest_exit_code
++    if report.get("status") == "NO_FAILURES_OBSERVED" and not report.get("anomalies"):
++        return 0
++    return EXIT_LOG_CONTRADICTS_EXIT
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tests/test_ci_failure_triage.py b/tests/test_ci_failure_triage.py
+index e524c84..b46eed0 100644
+--- a/tests/test_ci_failure_triage.py
++++ b/tests/test_ci_failure_triage.py
+@@ -112,7 +112,7 @@ FAILED tests/test_r.py::test_r - AssertionError: Regex pattern did not match.
+ 1 failed in 0.1s
+ """
+     group = parse_failures(log)["groups"][0]
+-    assert group["observations"]["tests/test_r.py::test_r"]["raises_actual_message"] == \
++    assert group["evidence"][0]["raises_actual_message"] == \
+         "'targeted test fingerprint digests are malformed'"
+ 
+ 
+@@ -143,8 +143,7 @@ def test_collection_error_is_grouped_and_interrupted_session_is_unknown():
+     assert report["status"] == "UNKNOWN"
+ 
+ 
+-def test_setup_error_and_teardown_error_on_failed_test_are_distinguished():
+-    log = """==================================== ERRORS ====================================
++FAILED_PLUS_TEARDOWN = """==================================== ERRORS ====================================
+ ___________________ ERROR at setup of test_s ___________________
+ tests/conftest.py:4: in fixture_x
+ E   RuntimeError: fixture broke
+@@ -161,13 +160,74 @@ ERROR tests/test_s.py::test_s - RuntimeError: fixture broke
+ ERROR tests/test_t.py::test_t - OSError: busy
+ 1 failed, 2 errors in 0.3s
+ """
+-    report = parse_failures(log)
++
++
++def _evidence(report, nodeid):
++    return sorted((e for g in report["groups"] for e in g["evidence"] if e["nodeid"] == nodeid),
++                  key=lambda e: e["phase"])
++
++
++def test_failed_and_teardown_error_on_one_node_keep_separate_evidence():
++    report = parse_failures(FAILED_PLUS_TEARDOWN)
+     assert report["anomalies"] == [] and report["status"] == "MATCHED"
+-    by_test = {g["tests"][0]: g for g in report["groups"]}
+-    assert by_test["tests/test_s.py::test_s"]["kind"] == "SETUP_OR_TEARDOWN_ERROR"
+-    assert by_test["tests/test_s.py::test_s"]["exception_type"] == "RuntimeError"
+-    assert by_test["tests/test_t.py::test_t"]["observations"]["tests/test_t.py::test_t"]["outcomes"] == \
+-        ["ERROR", "FAILED"]
++    assert report["evidence_count"] == 3 and report["failed_count"] == 2
++    t = _evidence(report, "tests/test_t.py::test_t")
++    assert [(e["phase"], e["outcome"], e["exception_type"]) for e in t] == [
++        ("call", "FAILED", "AssertionError"), ("teardown", "ERROR", "OSError")]
++    # Teardown root frame is preserved, not replaced by the call frame.
++    assert t[1]["root_frame"]["file"] == "core/cleanup.py" and t[1]["root_frame"]["kind"] == "project"
++    assert t[0]["root_frame"]["file"] == "tests/test_t.py"
++    kinds = {g["kind"] for g in report["groups"] if "tests/test_t.py::test_t" in g["tests"]}
++    assert kinds == {"TEST_FAILURE", "TEARDOWN_ERROR"}
++
++
++def test_setup_error_keeps_setup_phase_and_frame():
++    s = _evidence(parse_failures(FAILED_PLUS_TEARDOWN), "tests/test_s.py::test_s")
++    assert [(e["phase"], e["exception_type"], e["root_frame"]["file"]) for e in s] == [
++        ("setup", "RuntimeError", "tests/conftest.py")]
++
++
++def test_setup_and_teardown_errors_on_one_node_without_failure():
++    log = """==================================== ERRORS ====================================
++___________________ ERROR at setup of test_u ___________________
++core/fixtures.py:3: in open_db
++E   ConnectionError: refused
++___________________ ERROR at teardown of test_u ___________________
++core/fixtures.py:9: in close_db
++E   RuntimeError: not open
++=========================== short test summary info ============================
++ERROR tests/test_u.py::test_u - ConnectionError: refused
++ERROR tests/test_u.py::test_u - RuntimeError: not open
++2 errors in 0.1s
++"""
++    report = parse_failures(log)
++    u = _evidence(report, "tests/test_u.py::test_u")
++    assert [(e["phase"], e["exception_type"], e["root_frame"]["line"]) for e in u] == [
++        ("setup", "ConnectionError", 3), ("teardown", "RuntimeError", 9)]
++    assert report["group_count"] == 2 and report["status"] == "MATCHED"
++
++
++def test_error_without_traceback_section_is_unattributed_not_borrowed():
++    log = """=================================== FAILURES ===================================
++___________________ test_v ___________________
++tests/test_v.py:2: in test_v
++E   AssertionError: call failed
++=========================== short test summary info ============================
++FAILED tests/test_v.py::test_v - AssertionError: call failed
++ERROR tests/test_v.py::test_v - OSError: teardown
++1 failed, 1 error in 0.1s
++"""
++    report = parse_failures(log)
++    v = _evidence(report, "tests/test_v.py::test_v")
++    err = next(e for e in v if e["outcome"] == "ERROR")
++    assert err["phase"] == "error" and err["root_frame"]["kind"] == "UNKNOWN"
++    assert err["exception_type"] == "OSError"  # from the summary line only
++    assert report["status"] == "UNKNOWN"
++
++
++def test_exact_duplicate_summary_lines_count_once():
++    log = ("FAILED tests/test_a.py::test_a - ValueError: v\n" * 2) + "1 failed in 0.1s\n"
++    assert parse_failures(log)["evidence_count"] == 1
+ 
+ 
+ @pytest.mark.parametrize("log, anomaly", [
+@@ -322,3 +382,50 @@ def test_cli_rejects_unreadable_report(tmp_path):
+     bad = tmp_path / "r.json"
+     bad.write_text("{not json")
+     assert triage.main(["--run-targeted", "--input", str(bad)]) == triage.EXIT_INVALID_REPORT
++
++
++# ---- parse mode never masks the original pytest status -------------------
++
++FAILING_LOG = SHARED_ROOT
++PASSING_LOG = "10 passed in 1.00s\n"
++
++
++@pytest.mark.parametrize("log, code, expected", [
++    (FAILING_LOG, None, triage.EXIT_PARSE_ONLY_NO_VERDICT),
++    (PASSING_LOG, None, triage.EXIT_PARSE_ONLY_NO_VERDICT),
++    (FAILING_LOG, 1, 1),
++    (PASSING_LOG, 1, 1),            # truncated/odd log: pytest's failure still wins
++    (COLLECTION_ERROR, 2, 2),
++    (PASSING_LOG, 5, 5),
++    (PASSING_LOG, 0, 0),            # pytest's own 0, passed through
++    (FAILING_LOG, 0, triage.EXIT_LOG_CONTRADICTS_EXIT),
++    ("", 0, triage.EXIT_LOG_CONTRADICTS_EXIT),
++    (PASSING_LOG, True, triage.EXIT_LOG_CONTRADICTS_EXIT),
++    (PASSING_LOG, -1, triage.EXIT_LOG_CONTRADICTS_EXIT),
++    (PASSING_LOG, 256, triage.EXIT_LOG_CONTRADICTS_EXIT),
++])
++def test_parse_mode_exit_contract(log, code, expected):
++    assert triage.parse_mode_exit(parse_failures(log), code) == expected
++
++
++def test_parse_mode_exit_codes_do_not_collide_with_zero():
++    assert 0 not in {triage.EXIT_PARSE_ONLY_NO_VERDICT, triage.EXIT_LOG_CONTRADICTS_EXIT}
++
++
++@pytest.mark.parametrize("pytest_code", [1, 2])
++def test_cli_parse_mode_propagates_failure_through_shell(tmp_path, pytest_code):
++    """`pytest ... | tee log; triage log --pytest-exit-code $rc` must stay red."""
++    log = tmp_path / "pytest.log"
++    log.write_text(FAILING_LOG)
++    proc = subprocess.run(
++        [sys.executable, "-B", str(REPO / "scripts" / "ci_failure_triage.py"), str(log),
++         "--summary", "--pytest-exit-code", str(pytest_code)],
++        capture_output=True, text=True, timeout=120,
++    )
++    assert proc.returncode == pytest_code, proc.stdout + proc.stderr
++
++
++def test_cli_parse_mode_without_exit_code_is_never_success(tmp_path):
++    log = tmp_path / "pytest.log"
++    log.write_text(PASSING_LOG)
++    assert triage.main([str(log), "--summary"]) == triage.EXIT_PARSE_ONLY_NO_VERDICT
+-- 
+2.43.0
+
+
+From 43b320136bc743fe2c66b39ab19e79ae1909878a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:51:53 +0000
+Subject: [PATCH 14/14] docs(audit): record review round 3 and unchanged
+ BLOCKED items
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md b/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
+index 3f3f75f..7680875 100644
+--- a/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
++++ b/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
+@@ -428,3 +428,21 @@ Still BLOCKED, unchanged by this work and not to be marked resolved without
+ independent evidence: F7 trust anchor, HMAC/Ed25519 key custody (KMS/HSM +
+ external append-only high-water anchor), FreeHand OS sandbox isolation,
+ scheduler/wake loop, timer-to-worker dispatch, outbox.
++
++
++## 18. Review round 3 (2026-12-09)
++
++Local developer-environment execution only; no CI pipeline ran. Not a CI PASS.
++
++- `gateway_retry_dispatch` validates persisted `attempt_fence` and `attempt`
++  as exact positive ints before `+ 1` arithmetic, independent of the loader.
++- `GatewayCLITransport.begin_effect` requires an exact-bool `replayed`.
++- Failure triage schema v3 keeps one evidence item per FAILED/ERROR summary
++  line with its own phase, exception and root frame; unattributable ERRORs
++  are UNKNOWN rather than borrowing another phase's traceback.
++- Parse-mode exit contract: without `--pytest-exit-code` exit 20; a non-zero
++  pytest code propagates unchanged; exit 0 only when pytest exited 0 and the
++  log shows no failures or anomalies (otherwise 21). `--run-targeted` never
++  exits 0. Triage output remains DIAGNOSTIC_ONLY.
++
++F7 trust anchor, key custody and FreeHand OS sandbox isolation remain BLOCKED.
+-- 
+2.43.0
+

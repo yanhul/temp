@@ -1,0 +1,656 @@
+From be365203042dc523abefc4fbe7ec3d84d1a5f2bf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:50:46 +0000
+Subject: [PATCH 1/3] fix(gateway): exact-int fence/attempt before retry
+ arithmetic; exact-bool replayed
+
+- gateway_retry_dispatch validates current attempt_fence and attempt as
+  exact positive ints before computing prior+1 (independent of the
+  loader's validation; tested with a simulated loader regression)
+- GatewayCLITransport.begin_effect requires replayed to be an exact bool,
+  matching retry_effect (missing/0/1/'false' were accepted at method level)
+- direct GatewayCLITransport.begin_effect/retry_effect tests and persisted
+  state tests for fence True/1.0/0/'1'
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ core/effect_authority.py          |   8 ++-
+ core/gateway_effect_adapter.py    |   4 +-
+ tests/test_exact_type_counters.py | 104 ++++++++++++++++++++++++++++++
+ 3 files changed, 113 insertions(+), 3 deletions(-)
+
+diff --git a/core/effect_authority.py b/core/effect_authority.py
+index cda92d1..56e1343 100644
+--- a/core/effect_authority.py
++++ b/core/effect_authority.py
+@@ -357,6 +357,12 @@ def gateway_retry_dispatch(aios_dir, effect_id, actor, provider, gateway_attempt
+     current, contract = _load_owned_effect(aios_dir, effect_id, actor, "Gateway retry dispatch")
+     if current.get("state") != "UNKNOWN" or current.get("gateway_attempt_id") is None:
+         raise TransitionError("Gateway retry requires the exact current Gateway-backed UNKNOWN effect")
++    # Defense in depth: the loader validates this too, but the fence feeds
++    # arithmetic below (prior_fence + 1); never compute on a bool/float.
++    if not is_exact_int(current.get("attempt_fence"), minimum=1):
++        raise TransitionError("persisted Gateway attempt fence must be an exact positive integer")
++    if not is_exact_int(current.get("attempt"), minimum=1):
++        raise TransitionError("persisted effect attempt must be an exact positive integer")
+     permit_id = retry_permit.get("permit_id")
+     if not isinstance(permit_id, str) or not re.fullmatch(r"GRP-[0-9a-f]{32}", permit_id):
+         raise TransitionError("Gateway retry permit identity is invalid")
+@@ -384,7 +390,7 @@ def gateway_retry_dispatch(aios_dir, effect_id, actor, provider, gateway_attempt
+             or evidence.get("execution_state") != "NOT_SUBMITTED"
+             or evidence.get("reconciliation_outcome") != "PROVEN_NOT_SUBMITTED"):
+         raise TransitionError("Gateway retry reconciliation evidence is not bound to the current effect/receipt")
+-    attempt = int(current["attempt"]) + 1
++    attempt = current["attempt"] + 1
+     attempt_id = _attempt_id(effect_id, attempt)
+     gateway_fields = {
+         "gateway_attempt_id": gateway_attempt.get("attempt_id"),
+diff --git a/core/gateway_effect_adapter.py b/core/gateway_effect_adapter.py
+index 33c2c49..a425c3e 100644
+--- a/core/gateway_effect_adapter.py
++++ b/core/gateway_effect_adapter.py
+@@ -236,8 +236,8 @@ class GatewayCLITransport:
+ 
+     def begin_effect(self, *, ticket: str, target_sha: str) -> dict[str, object]:
+         effect = self.request("BEGIN_EFFECT", ticket=ticket, target_sha=target_sha)["effect"]
+-        if not is_exact_bool(effect.get("execute_allowed")):
+-            raise GatewayTransportError("Gateway attempt response lacks execute_allowed fence")
++        if not is_exact_bool(effect.get("execute_allowed")) or not is_exact_bool(effect.get("replayed")):
++            raise GatewayTransportError("Gateway attempt response lacks execution/replay fence")
+         if effect.get("replayed") is True and effect.get("execute_allowed") is not False:
+             raise GatewayTransportError("replayed Gateway attempt cannot be executable")
+         return effect
+diff --git a/tests/test_exact_type_counters.py b/tests/test_exact_type_counters.py
+index aef7a91..b1e9689 100644
+--- a/tests/test_exact_type_counters.py
++++ b/tests/test_exact_type_counters.py
+@@ -189,3 +189,107 @@ def test_reconcile_attempt_binding_must_be_exact_positive_int(tmp_path, monkeypa
+     kwargs["proposals"][0]["attempt"] = proposal_attempt
+     with pytest.raises(TransitionError, match="attempt binding mismatch"):
+         reconcile_repair(aios, **kwargs)
++
++
++# ---- GatewayCLITransport: direct method tests ------------------------------
++
++from core.gateway_effect_adapter import GatewayCLITransport  # noqa: E402
++
++_GOVERNANCE = {key: "sha256:" + key for key in (
++    "policy", "evidence_criteria", "promotion_criteria", "terminal_conditions", "trust_roots")}
++
++
++def _cli_transport(tmp_path, response):
++    transport = GatewayCLITransport(cli_path=tmp_path / "unused_cli.py", state_path=tmp_path / "state.json",
++                                    human_identity="human:test", governance=_GOVERNANCE)
++    calls = []
++
++    def fake_request(command, **fields):
++        calls.append(command)
++        return {"effect": dict(response)}
++
++    transport.request = fake_request
++    return transport, calls
++
++
++@pytest.mark.parametrize("replayed, execute_allowed", [
++    (None, True), (0, True), (1, False), ("false", True), (False, 1), (True, 0),
++])
++def test_cli_begin_effect_requires_exact_bool_fences(tmp_path, replayed, execute_allowed):
++    response = {"execute_allowed": execute_allowed}
++    if replayed is not None:
++        response["replayed"] = replayed
++    transport, calls = _cli_transport(tmp_path, response)
++    with pytest.raises(GatewayTransportError, match="execution/replay fence"):
++        transport.begin_effect(ticket="T-1", target_sha="sha256:t")
++    assert calls == ["BEGIN_EFFECT"]
++
++
++def test_cli_begin_effect_rejects_executable_replay_and_accepts_exact_bools(tmp_path):
++    transport, _ = _cli_transport(tmp_path, {"replayed": True, "execute_allowed": True})
++    with pytest.raises(GatewayTransportError, match="cannot be executable"):
++        transport.begin_effect(ticket="T-1", target_sha="sha256:t")
++    for replayed, execute_allowed in ((False, True), (True, False)):
++        transport, _ = _cli_transport(tmp_path, {"replayed": replayed, "execute_allowed": execute_allowed})
++        effect = transport.begin_effect(ticket="T-1", target_sha="sha256:t")
++        assert effect["replayed"] is replayed and effect["execute_allowed"] is execute_allowed
++
++
++@pytest.mark.parametrize("replayed, execute_allowed", [(None, True), (0, True), (False, 1), (1, False)])
++def test_cli_retry_effect_requires_exact_bool_fences(tmp_path, replayed, execute_allowed):
++    response = {"execute_allowed": execute_allowed}
++    if replayed is not None:
++        response["replayed"] = replayed
++    transport, calls = _cli_transport(tmp_path, response)
++    with pytest.raises(GatewayTransportError, match="execution/replay fence"):
++        transport.retry_effect(ticket="T-1", retry_permit={})
++    assert calls == ["RETRY_EFFECT"]
++
++
++# ---- gateway_retry_dispatch: persisted fence/attempt before arithmetic ----
++
++def _persist(tmp_path, effect_id, **changes):
++    path = tmp_path / "effects" / (effect_id + ".json")
++    record = json.loads(path.read_text())
++    record.update(changes)
++    path.write_text(json.dumps(record))
++    return record
++
++
++@pytest.mark.parametrize("fence", [True, 1.0, 0, "1"])
++def test_gateway_retry_dispatch_rejects_non_int_persisted_fence(tmp_path, fence):
++    fixture = gw._gateway_retry_fixture(tmp_path)
++    effect_id = fixture[2]["effect_id"]
++    before = _persist(tmp_path, effect_id, attempt_fence=fence)
++    with pytest.raises(TransitionError, match="fence"):
++        effect_authority.gateway_retry_dispatch(
++            str(tmp_path), effect_id, "aios", "try.repair",
++            {"execute_allowed": True, "replayed": False}, {"permit_id": "GRP-" + "0" * 32},
++            signer=object())
++    assert json.loads((tmp_path / "effects" / (effect_id + ".json")).read_text()) == before
++
++
++@pytest.mark.parametrize("field, value, message", [
++    ("attempt_fence", True, "attempt fence must be an exact positive integer"),
++    ("attempt_fence", 1.0, "attempt fence must be an exact positive integer"),
++    ("attempt", True, "attempt must be an exact positive integer"),
++    ("attempt", 1.0, "attempt must be an exact positive integer"),
++])
++def test_gateway_retry_dispatch_guards_arithmetic_even_if_loader_regresses(tmp_path, monkeypatch,
++                                                                           field, value, message):
++    """Defense in depth: the explicit pre-arithmetic check holds independently
++    of _validate_persisted_effect (simulated regression of the loader)."""
++    fixture = gw._gateway_retry_fixture(tmp_path)
++    effect_id = fixture[2]["effect_id"]
++    real_load = effect_authority._load_owned_effect
++
++    def permissive_load(aios_dir, eid, actor, label):
++        current, contract = real_load(aios_dir, eid, actor, label)
++        return {**current, field: value}, contract
++
++    monkeypatch.setattr(effect_authority, "_load_owned_effect", permissive_load)
++    with pytest.raises(TransitionError, match=message):
++        effect_authority.gateway_retry_dispatch(
++            str(tmp_path), effect_id, "aios", "try.repair",
++            {"execute_allowed": True, "replayed": False}, {"permit_id": "GRP-" + "0" * 32},
++            signer=object())
+-- 
+2.43.0
+
+
+From 8685171627355046fd10235610e880ddd1b1ec66 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:50:47 +0000
+Subject: [PATCH 2/3] fix(ci): triage keeps per-phase FAILED/ERROR evidence;
+ parse mode never masks pytest status
+
+Parser (schema v3):
+- each FAILED/ERROR summary line is its own evidence item with its own
+  phase (call/collection/setup/teardown), section, exception type and root
+  frame; a FAILED call plus a teardown ERROR on one node no longer collapses
+  to the call section, so the teardown frame is kept
+- unattributable ERRORs get phase 'error' and an UNKNOWN root frame instead
+  of borrowing another phase's traceback
+- exact duplicate summary lines count once; evidence_count is checked
+  against the pytest final summary
+
+Parse-mode exit contract (parse_mode_exit):
+- no --pytest-exit-code: exit 20 (never 0)
+- --pytest-exit-code N != 0: exit N unchanged
+- --pytest-exit-code 0: exit 0 only if the log shows NO_FAILURES_OBSERVED
+  without anomalies, otherwise 21 (log contradicts exit status)
+- invalid codes (bool, <0, >255): 21
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ scripts/ci_failure_triage.py    | 151 +++++++++++++++++++++++---------
+ tests/test_ci_failure_triage.py | 125 ++++++++++++++++++++++++--
+ 2 files changed, 226 insertions(+), 50 deletions(-)
+
+diff --git a/scripts/ci_failure_triage.py b/scripts/ci_failure_triage.py
+index e257282..497dff2 100644
+--- a/scripts/ci_failure_triage.py
++++ b/scripts/ci_failure_triage.py
+@@ -6,6 +6,9 @@ DIAGNOSTIC_ONLY. Nothing this tool emits is trusted evidence:
+ * A grouping is a routing hint. Report ``status`` is never ``PASS``; the best
+   it can say is ``MATCHED`` (every failure attributed) or
+   ``NO_FAILURES_OBSERVED`` (which is not a PASS either).
++* Parse mode never masks the original pytest status (see parse_mode_exit):
++  without ``--pytest-exit-code`` it exits 20, with a non-zero code it exits
++  with that code unchanged.
+ * ``--run-targeted`` NEVER exits 0. A targeted PASS exits
+   ``EXIT_TARGETED_PASS_NOT_FINAL`` so no shell ``&&``, CI step or wrapper can
+   mistake it for the final verdict. The complete suite remains mandatory and
+@@ -34,7 +37,7 @@ if str(ROOT) not in sys.path:
+ 
+ from core.targeted_test_selection import FULL_PYTEST_COMMAND, is_safe_nodeid  # noqa: E402
+ 
+-SCHEMA = "aios.ci-failure-triage/v2"
++SCHEMA = "aios.ci-failure-triage/v3"
+ MAX_TARGETED = 50
+ TARGETED_TIMEOUT_SECONDS = 900
+ 
+@@ -45,6 +48,16 @@ EXIT_NO_TARGETS = 12
+ EXIT_INVALID_REPORT = 13
+ EXIT_TARGETED_TIMEOUT = 14
+ 
++# Parse-mode exit contract. Parsing a log is not a test verdict, so parse
++# mode never turns a failing pytest run into success:
++# * --pytest-exit-code N, N != 0      -> exit N (original failure propagates)
++# * --pytest-exit-code 0, log shows NO_FAILURES_OBSERVED -> exit 0 (this is
++#   pytest's own verdict passed through, not a triage claim)
++# * --pytest-exit-code 0, log shows failures/UNKNOWN -> EXIT_LOG_CONTRADICTS_EXIT
++# * no --pytest-exit-code             -> EXIT_PARSE_ONLY_NO_VERDICT (never 0)
++EXIT_PARSE_ONLY_NO_VERDICT = 20
++EXIT_LOG_CONTRADICTS_EXIT = 21
++
+ _RESULT_RE = re.compile(r"^(FAILED|ERROR)\s+(.+?)(?:\s+-\s+(.*))?$")
+ _HEADING_RE = re.compile(
+     r"^_{3,}\s+(?:(ERROR) (?:at (setup|teardown) of|collecting) )?(.*?)\s+_{3,}\s*$"
+@@ -139,16 +152,45 @@ def _sections(lines: list[str]) -> dict[str, list[str]]:
+     return sections
+ 
+ 
+-def _section_for(nodeid: str, outcome: str, sections: dict[str, list[str]]) -> list[str]:
++def _names(nodeid: str) -> list[str]:
+     path, _, rest = nodeid.partition("::")
+-    names = [n for n in (nodeid, rest, rest.replace("::", "."), rest.rsplit("::", 1)[-1], path) if n]
+-    phases = ("call",) if outcome == "FAILED" else ("collection", "setup", "teardown", "call")
+-    for phase in phases:
+-        for name in names:
+-            key = f"{phase}|{name}"
+-            if key in sections:
+-                return sections[key]
+-    return []
++    return [n for n in (nodeid, rest, rest.replace("::", "."), rest.rsplit("::", 1)[-1], path) if n]
++
++
++def _find_section(nodeid: str, phase: str, sections: dict[str, list[str]]) -> list[str] | None:
++    for name in _names(nodeid):
++        key = f"{phase}|{name}"
++        if key in sections:
++            return sections[key]
++    return None
++
++
++def _evidence_phases(nodeid: str, outcomes: list[str], sections: dict[str, list[str]]) -> list[str]:
++    """Assign each summary outcome of one node to its own pytest phase.
++
++    FAILED is always the call phase. An ERROR on a file-level id is a
++    collection error. Otherwise ERRORs are setup/teardown: a FAILED call
++    implies setup passed, so its ERROR is teardown; with no FAILED, ERRORs
++    are matched to setup first then teardown. Unattributable ERRORs keep
++    phase 'error' and an UNKNOWN root frame rather than borrowing another
++    phase's traceback.
++    """
++    phases: list[str] = []
++    has_failed = "FAILED" in outcomes
++    remaining = (["teardown"] if has_failed else ["setup", "teardown"])
++    for outcome in outcomes:
++        if outcome == "FAILED":
++            phases.append("call")
++        elif "::" not in nodeid:
++            phases.append("collection")
++        else:
++            chosen = next((ph for ph in remaining if _find_section(nodeid, ph, sections) is not None), None)
++            if chosen is None:
++                phases.append("error")
++            else:
++                remaining.remove(chosen)
++                phases.append(chosen)
++    return phases
+ 
+ 
+ def _final_counts(lines: list[str]) -> dict[str, int] | None:
+@@ -163,11 +205,17 @@ def _final_counts(lines: list[str]) -> dict[str, int] | None:
+     return None
+ 
+ 
++_PHASE_KIND = {"call": "TEST_FAILURE", "collection": "COLLECTION_ERROR",
++               "setup": "SETUP_ERROR", "teardown": "TEARDOWN_ERROR", "error": "ERROR_UNATTRIBUTED"}
++
++
+ def parse_failures(log: str) -> dict[str, Any]:
+     if not isinstance(log, str):
+         raise TypeError("pytest log must be text")
+     lines = log.replace("\r\n", "\n").splitlines()
+-    observed: dict[str, dict[str, Any]] = {}
++    # Every FAILED/ERROR summary line is its own evidence item. Exact
++    # duplicate lines (same node, outcome, detail) are de-duplicated.
++    summary: dict[str, list[tuple[str, str | None]]] = {}
+     for raw in lines:
+         match = _RESULT_RE.match(raw.strip())
+         if not match:
+@@ -175,9 +223,10 @@ def parse_failures(log: str) -> dict[str, Any]:
+         nodeid = match.group(2).replace("\\", "/")
+         if not nodeid.startswith(_TEST_PREFIXES):
+             continue
+-        entry = observed.setdefault(nodeid, {"outcomes": set(), "detail": None})
+-        entry["outcomes"].add(match.group(1))
+-        entry["detail"] = entry["detail"] or match.group(3)
++        item = (match.group(1), match.group(3))
++        bucket = summary.setdefault(nodeid, [])
++        if item not in bucket:
++            bucket.append(item)
+     sections = _sections(lines)
+ 
+     anomalies: list[str] = []
+@@ -188,39 +237,44 @@ def parse_failures(log: str) -> dict[str, Any]:
+     if any(_NO_TESTS_RE.match(line.strip()) for line in lines):
+         anomalies.append("NO_TESTS_RAN")
+     counts = _final_counts(lines)
++    evidence_total = sum(len(v) for v in summary.values())
+     if counts is None:
+         anomalies.append("NO_FINAL_SUMMARY")
+     else:
+         expected = counts.get("failed", 0) + counts.get("errors", 0)
+-        failed_lines = sum(len(e["outcomes"]) for e in observed.values())
+-        if expected != failed_lines:
+-            anomalies.append(f"COUNT_MISMATCH(summary={expected},observed={failed_lines})")
++        if expected != evidence_total:
++            anomalies.append(f"COUNT_MISMATCH(summary={expected},observed={evidence_total})")
+ 
+-    grouped: dict[str, list[str]] = defaultdict(list)
++    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+     details: dict[str, dict[str, Any]] = {}
+-    per_test: dict[str, dict[str, Any]] = {}
+-    for nodeid in sorted(observed):
+-        entry = observed[nodeid]
+-        outcome = "ERROR" if "ERROR" in entry["outcomes"] and "FAILED" not in entry["outcomes"] else "FAILED"
+-        section = _section_for(nodeid, outcome, sections)
+-        exception = _exception_type(section, entry["detail"])
+-        root = _root_frame(_frames(section), nodeid)
+-        kind = ("COLLECTION_ERROR" if outcome == "ERROR" and "::" not in nodeid
+-                else "SETUP_OR_TEARDOWN_ERROR" if outcome == "ERROR" else "TEST_FAILURE")
+-        key = {"exception": exception, "root_frame": f"{root['file']}:{root['line']}", "kind": kind}
+-        if root["kind"] == "UNKNOWN":
+-            key["nodeid"] = nodeid  # UNKNOWN is never merged
+-        fingerprint = "sha256:" + hashlib.sha256(
+-            json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+-        grouped[fingerprint].append(nodeid)
+-        details[fingerprint] = {"exception_type": exception, "root_frame": root, "kind": kind}
+-        per_test[nodeid] = {"outcomes": sorted(entry["outcomes"]),
+-                            "raises_actual_message": _raises_actual(section)}
++    for nodeid in sorted(summary):
++        items = summary[nodeid]
++        # FAILED first so phase assignment knows the call phase happened.
++        items = sorted(items, key=lambda it: (it[0] != "FAILED", it[0], it[1] or ""))
++        phases = _evidence_phases(nodeid, [o for o, _ in items], sections)
++        for (outcome, detail), phase in zip(items, phases):
++            section = _find_section(nodeid, phase, sections) if phase != "error" else None
++            section = section or []
++            exception = _exception_type(section, detail)
++            root = _root_frame(_frames(section), nodeid)
++            kind = _PHASE_KIND[phase]
++            key = {"exception": exception, "root_frame": f"{root['file']}:{root['line']}", "kind": kind}
++            if root["kind"] == "UNKNOWN":
++                key["nodeid"] = nodeid  # UNKNOWN is never merged
++            fingerprint = "sha256:" + hashlib.sha256(
++                json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
++            grouped[fingerprint].append({
++                "nodeid": nodeid, "outcome": outcome, "phase": phase,
++                "exception_type": exception, "root_frame": root,
++                "raises_actual_message": _raises_actual(section),
++            })
++            details[fingerprint] = {"exception_type": exception, "root_frame": root, "kind": kind}
+ 
+     groups = []
+-    for fingerprint, nodeids in sorted(grouped.items(), key=lambda kv: (-len(kv[1]), kv[0])):
++    for fingerprint, evidence in sorted(grouped.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+         info = details[fingerprint]
+         matched = info["root_frame"]["kind"] != "UNKNOWN" and info["exception_type"] != "UNKNOWN"
++        nodeids = sorted({item["nodeid"] for item in evidence})
+         groups.append({
+             "fingerprint": fingerprint,
+             "kind": info["kind"],
+@@ -229,7 +283,7 @@ def parse_failures(log: str) -> dict[str, Any]:
+             "status": "MATCHED" if matched else "UNKNOWN",
+             "tests": nodeids,
+             "test_files": sorted({node.split("::", 1)[0] for node in nodeids}),
+-            "observations": {node: per_test[node] for node in nodeids},
++            "evidence": sorted(evidence, key=lambda e: (e["nodeid"], e["phase"])),
+         })
+ 
+     if anomalies or any(g["status"] != "MATCHED" for g in groups):
+@@ -246,7 +300,8 @@ def parse_failures(log: str) -> dict[str, Any]:
+         "status": status,
+         "anomalies": anomalies,
+         "summary_counts": counts,
+-        "failed_count": len(observed),
++        "failed_count": len(summary),
++        "evidence_count": evidence_total,
+         "group_count": len(groups),
+         "groups": groups,
+         "log_sha256": hashlib.sha256(log.encode("utf-8")).hexdigest(),
+@@ -313,6 +368,8 @@ def main(argv: list[str] | None = None) -> int:
+     parser.add_argument("--run-targeted", action="store_true",
+                         help="rerun only failed node IDs; never exits 0 (see docstring)")
+     parser.add_argument("--summary", action="store_true", help="print one line per group instead of JSON")
++    parser.add_argument("--pytest-exit-code", type=int, default=None,
++                        help="exit status of the original pytest run; propagated unchanged when non-zero")
+     args = parser.parse_args(argv)
+     if args.run_targeted:
+         if not args.input:
+@@ -338,8 +395,20 @@ def main(argv: list[str] | None = None) -> int:
+                   f"{group['exception_type']} @ {frame['file']}:{frame['line']} ({frame['function']})")
+     else:
+         print(rendered, end="")
+-    # Parsing succeeded; this is not a test verdict (the report says so).
+-    return 0
++    return parse_mode_exit(report, args.pytest_exit_code)
++
++
++def parse_mode_exit(report: dict[str, Any], pytest_exit_code: Any) -> int:
++    """Exit status for parse mode; see the contract next to the EXIT_* codes."""
++    if pytest_exit_code is None:
++        return EXIT_PARSE_ONLY_NO_VERDICT
++    if type(pytest_exit_code) is not int or not 0 <= pytest_exit_code <= 255:
++        return EXIT_LOG_CONTRADICTS_EXIT
++    if pytest_exit_code != 0:
++        return pytest_exit_code
++    if report.get("status") == "NO_FAILURES_OBSERVED" and not report.get("anomalies"):
++        return 0
++    return EXIT_LOG_CONTRADICTS_EXIT
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tests/test_ci_failure_triage.py b/tests/test_ci_failure_triage.py
+index e524c84..b46eed0 100644
+--- a/tests/test_ci_failure_triage.py
++++ b/tests/test_ci_failure_triage.py
+@@ -112,7 +112,7 @@ FAILED tests/test_r.py::test_r - AssertionError: Regex pattern did not match.
+ 1 failed in 0.1s
+ """
+     group = parse_failures(log)["groups"][0]
+-    assert group["observations"]["tests/test_r.py::test_r"]["raises_actual_message"] == \
++    assert group["evidence"][0]["raises_actual_message"] == \
+         "'targeted test fingerprint digests are malformed'"
+ 
+ 
+@@ -143,8 +143,7 @@ def test_collection_error_is_grouped_and_interrupted_session_is_unknown():
+     assert report["status"] == "UNKNOWN"
+ 
+ 
+-def test_setup_error_and_teardown_error_on_failed_test_are_distinguished():
+-    log = """==================================== ERRORS ====================================
++FAILED_PLUS_TEARDOWN = """==================================== ERRORS ====================================
+ ___________________ ERROR at setup of test_s ___________________
+ tests/conftest.py:4: in fixture_x
+ E   RuntimeError: fixture broke
+@@ -161,13 +160,74 @@ ERROR tests/test_s.py::test_s - RuntimeError: fixture broke
+ ERROR tests/test_t.py::test_t - OSError: busy
+ 1 failed, 2 errors in 0.3s
+ """
+-    report = parse_failures(log)
++
++
++def _evidence(report, nodeid):
++    return sorted((e for g in report["groups"] for e in g["evidence"] if e["nodeid"] == nodeid),
++                  key=lambda e: e["phase"])
++
++
++def test_failed_and_teardown_error_on_one_node_keep_separate_evidence():
++    report = parse_failures(FAILED_PLUS_TEARDOWN)
+     assert report["anomalies"] == [] and report["status"] == "MATCHED"
+-    by_test = {g["tests"][0]: g for g in report["groups"]}
+-    assert by_test["tests/test_s.py::test_s"]["kind"] == "SETUP_OR_TEARDOWN_ERROR"
+-    assert by_test["tests/test_s.py::test_s"]["exception_type"] == "RuntimeError"
+-    assert by_test["tests/test_t.py::test_t"]["observations"]["tests/test_t.py::test_t"]["outcomes"] == \
+-        ["ERROR", "FAILED"]
++    assert report["evidence_count"] == 3 and report["failed_count"] == 2
++    t = _evidence(report, "tests/test_t.py::test_t")
++    assert [(e["phase"], e["outcome"], e["exception_type"]) for e in t] == [
++        ("call", "FAILED", "AssertionError"), ("teardown", "ERROR", "OSError")]
++    # Teardown root frame is preserved, not replaced by the call frame.
++    assert t[1]["root_frame"]["file"] == "core/cleanup.py" and t[1]["root_frame"]["kind"] == "project"
++    assert t[0]["root_frame"]["file"] == "tests/test_t.py"
++    kinds = {g["kind"] for g in report["groups"] if "tests/test_t.py::test_t" in g["tests"]}
++    assert kinds == {"TEST_FAILURE", "TEARDOWN_ERROR"}
++
++
++def test_setup_error_keeps_setup_phase_and_frame():
++    s = _evidence(parse_failures(FAILED_PLUS_TEARDOWN), "tests/test_s.py::test_s")
++    assert [(e["phase"], e["exception_type"], e["root_frame"]["file"]) for e in s] == [
++        ("setup", "RuntimeError", "tests/conftest.py")]
++
++
++def test_setup_and_teardown_errors_on_one_node_without_failure():
++    log = """==================================== ERRORS ====================================
++___________________ ERROR at setup of test_u ___________________
++core/fixtures.py:3: in open_db
++E   ConnectionError: refused
++___________________ ERROR at teardown of test_u ___________________
++core/fixtures.py:9: in close_db
++E   RuntimeError: not open
++=========================== short test summary info ============================
++ERROR tests/test_u.py::test_u - ConnectionError: refused
++ERROR tests/test_u.py::test_u - RuntimeError: not open
++2 errors in 0.1s
++"""
++    report = parse_failures(log)
++    u = _evidence(report, "tests/test_u.py::test_u")
++    assert [(e["phase"], e["exception_type"], e["root_frame"]["line"]) for e in u] == [
++        ("setup", "ConnectionError", 3), ("teardown", "RuntimeError", 9)]
++    assert report["group_count"] == 2 and report["status"] == "MATCHED"
++
++
++def test_error_without_traceback_section_is_unattributed_not_borrowed():
++    log = """=================================== FAILURES ===================================
++___________________ test_v ___________________
++tests/test_v.py:2: in test_v
++E   AssertionError: call failed
++=========================== short test summary info ============================
++FAILED tests/test_v.py::test_v - AssertionError: call failed
++ERROR tests/test_v.py::test_v - OSError: teardown
++1 failed, 1 error in 0.1s
++"""
++    report = parse_failures(log)
++    v = _evidence(report, "tests/test_v.py::test_v")
++    err = next(e for e in v if e["outcome"] == "ERROR")
++    assert err["phase"] == "error" and err["root_frame"]["kind"] == "UNKNOWN"
++    assert err["exception_type"] == "OSError"  # from the summary line only
++    assert report["status"] == "UNKNOWN"
++
++
++def test_exact_duplicate_summary_lines_count_once():
++    log = ("FAILED tests/test_a.py::test_a - ValueError: v\n" * 2) + "1 failed in 0.1s\n"
++    assert parse_failures(log)["evidence_count"] == 1
+ 
+ 
+ @pytest.mark.parametrize("log, anomaly", [
+@@ -322,3 +382,50 @@ def test_cli_rejects_unreadable_report(tmp_path):
+     bad = tmp_path / "r.json"
+     bad.write_text("{not json")
+     assert triage.main(["--run-targeted", "--input", str(bad)]) == triage.EXIT_INVALID_REPORT
++
++
++# ---- parse mode never masks the original pytest status -------------------
++
++FAILING_LOG = SHARED_ROOT
++PASSING_LOG = "10 passed in 1.00s\n"
++
++
++@pytest.mark.parametrize("log, code, expected", [
++    (FAILING_LOG, None, triage.EXIT_PARSE_ONLY_NO_VERDICT),
++    (PASSING_LOG, None, triage.EXIT_PARSE_ONLY_NO_VERDICT),
++    (FAILING_LOG, 1, 1),
++    (PASSING_LOG, 1, 1),            # truncated/odd log: pytest's failure still wins
++    (COLLECTION_ERROR, 2, 2),
++    (PASSING_LOG, 5, 5),
++    (PASSING_LOG, 0, 0),            # pytest's own 0, passed through
++    (FAILING_LOG, 0, triage.EXIT_LOG_CONTRADICTS_EXIT),
++    ("", 0, triage.EXIT_LOG_CONTRADICTS_EXIT),
++    (PASSING_LOG, True, triage.EXIT_LOG_CONTRADICTS_EXIT),
++    (PASSING_LOG, -1, triage.EXIT_LOG_CONTRADICTS_EXIT),
++    (PASSING_LOG, 256, triage.EXIT_LOG_CONTRADICTS_EXIT),
++])
++def test_parse_mode_exit_contract(log, code, expected):
++    assert triage.parse_mode_exit(parse_failures(log), code) == expected
++
++
++def test_parse_mode_exit_codes_do_not_collide_with_zero():
++    assert 0 not in {triage.EXIT_PARSE_ONLY_NO_VERDICT, triage.EXIT_LOG_CONTRADICTS_EXIT}
++
++
++@pytest.mark.parametrize("pytest_code", [1, 2])
++def test_cli_parse_mode_propagates_failure_through_shell(tmp_path, pytest_code):
++    """`pytest ... | tee log; triage log --pytest-exit-code $rc` must stay red."""
++    log = tmp_path / "pytest.log"
++    log.write_text(FAILING_LOG)
++    proc = subprocess.run(
++        [sys.executable, "-B", str(REPO / "scripts" / "ci_failure_triage.py"), str(log),
++         "--summary", "--pytest-exit-code", str(pytest_code)],
++        capture_output=True, text=True, timeout=120,
++    )
++    assert proc.returncode == pytest_code, proc.stdout + proc.stderr
++
++
++def test_cli_parse_mode_without_exit_code_is_never_success(tmp_path):
++    log = tmp_path / "pytest.log"
++    log.write_text(PASSING_LOG)
++    assert triage.main([str(log), "--summary"]) == triage.EXIT_PARSE_ONLY_NO_VERDICT
+-- 
+2.43.0
+
+
+From 43b320136bc743fe2c66b39ab19e79ae1909878a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 01:51:53 +0000
+Subject: [PATCH 3/3] docs(audit): record review round 3 and unchanged BLOCKED
+ items
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md b/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
+index 3f3f75f..7680875 100644
+--- a/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
++++ b/docs/FREEHAND_ALWAYS_ON_INTEGRATION_AUDIT.md
+@@ -428,3 +428,21 @@ Still BLOCKED, unchanged by this work and not to be marked resolved without
+ independent evidence: F7 trust anchor, HMAC/Ed25519 key custody (KMS/HSM +
+ external append-only high-water anchor), FreeHand OS sandbox isolation,
+ scheduler/wake loop, timer-to-worker dispatch, outbox.
++
++
++## 18. Review round 3 (2026-12-09)
++
++Local developer-environment execution only; no CI pipeline ran. Not a CI PASS.
++
++- `gateway_retry_dispatch` validates persisted `attempt_fence` and `attempt`
++  as exact positive ints before `+ 1` arithmetic, independent of the loader.
++- `GatewayCLITransport.begin_effect` requires an exact-bool `replayed`.
++- Failure triage schema v3 keeps one evidence item per FAILED/ERROR summary
++  line with its own phase, exception and root frame; unattributable ERRORs
++  are UNKNOWN rather than borrowing another phase's traceback.
++- Parse-mode exit contract: without `--pytest-exit-code` exit 20; a non-zero
++  pytest code propagates unchanged; exit 0 only when pytest exited 0 and the
++  log shows no failures or anomalies (otherwise 21). `--run-targeted` never
++  exits 0. Triage output remains DIAGNOSTIC_ONLY.
++
++F7 trust anchor, key custody and FreeHand OS sandbox isolation remain BLOCKED.
+-- 
+2.43.0
+
