@@ -1,0 +1,103 @@
+From 40afd3257ee4e0cf67830c9b95d3d3877e124772 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 02:28:06 +0000
+Subject: [PATCH] fix(ci): summary/traceback match requires equality unless
+ pytest-truncated
+
+_detail_matches_section accepted any summary message that was a prefix of
+the traceback message ('ValueError: permission' matched 'permission
+denied'), and an empty summary message matched any message. Now:
+- summary ending in '...': kept part must be non-empty and a prefix
+- otherwise: messages must be equal after whitespace normalization
+- missing detail/traceback: no match (unchanged)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QSiduEHKnBQW9nwXb4So4k
+---
+ scripts/ci_failure_triage.py    | 15 ++++++++-----
+ tests/test_ci_failure_triage.py | 39 +++++++++++++++++++++++++++++++++
+ 2 files changed, 49 insertions(+), 5 deletions(-)
+
+diff --git a/scripts/ci_failure_triage.py b/scripts/ci_failure_triage.py
+index 2a2b62b..11776e8 100644
+--- a/scripts/ci_failure_triage.py
++++ b/scripts/ci_failure_triage.py
+@@ -190,9 +190,10 @@ def _detail_matches_section(detail: str | None, section: list[str] | None) -> bo
+     """True only when the summary line's exception is evidenced by the section.
+ 
+     The summary detail must name an exception whose short type equals the
+-    section's final E-line type; a non-empty summary message must be a prefix
+-    of the section message (pytest may truncate the summary with '...').
+-    Missing detail or missing traceback is never a match.
++    section's final E-line type, and its message must equal the section
++    message after whitespace normalization. Only a summary ending in '...'
++    (pytest truncation) may match by prefix, and the kept part must be
++    non-empty. Missing detail or missing traceback is never a match.
+     """
+     if not detail or not section:
+         return False
+@@ -204,8 +205,12 @@ def _detail_matches_section(detail: str | None, section: list[str] | None) -> bo
+         return False
+     summary_msg = _norm(match.group(2))
+     if summary_msg.endswith("..."):
+-        summary_msg = summary_msg[:-3].rstrip()
+-    return not summary_msg or found[1].startswith(summary_msg)
++        # pytest truncated the summary: the kept part must be a non-empty
++        # prefix of the traceback message.
++        kept = summary_msg[:-3].rstrip()
++        return bool(kept) and found[1].startswith(kept)
++    # Not truncated: messages must be identical after whitespace normalization.
++    return summary_msg == found[1]
+ 
+ 
+ def _evidence_phases(nodeid: str, items: list[tuple[str, str | None]],
+diff --git a/tests/test_ci_failure_triage.py b/tests/test_ci_failure_triage.py
+index dfc7f17..d3d79c3 100644
+--- a/tests/test_ci_failure_triage.py
++++ b/tests/test_ci_failure_triage.py
+@@ -567,3 +567,42 @@ def test_cli_subprocess_bad_exit_code_value_is_21_not_argparse_2(tmp_path):
+     )
+     assert proc.returncode == 21, proc.stdout + proc.stderr
+     assert "TRIAGE_INVALID_INPUT" in proc.stderr
++
++
++# ---- round 5: prefix matching only for pytest-truncated ('...') summaries --
++
++from scripts.ci_failure_triage import _detail_matches_section  # noqa: E402
++
++_SEC = ["core/res.py:10: in acquire", "E   ValueError: permission denied"]
++
++
++@pytest.mark.parametrize("detail, expected", [
++    ("ValueError: permission denied", True),            # exact
++    ("ValueError:   permission   denied", True),        # whitespace-normalized exact
++    ("ValueError: permission...", True),                # truncated prefix
++    ("ValueError: permission", False),                  # untruncated prefix is NOT a match
++    ("ValueError: permission denied!", False),
++    ("ValueError: perm...", True),
++    ("ValueError: other...", False),
++    ("ValueError: ...", False),                         # empty kept part
++    ("ValueError", False),                              # empty vs non-empty message
++    ("KeyError: permission denied", False),
++    ("", False), (None, False),
++])
++def test_detail_match_requires_equality_unless_truncated(detail, expected):
++    assert _detail_matches_section(detail, _SEC) is expected
++    assert _detail_matches_section(detail, []) is False
++
++
++def test_detail_match_empty_messages_on_both_sides():
++    assert _detail_matches_section("ValueError", ["E   ValueError"]) is True
++
++
++def test_untruncated_prefix_summary_does_not_attribute_phase():
++    log = _errors_log("ERROR tests/test_w.py::test_w - ValueError: permission",
++                      setup=("ValueError", "permission denied"))
++    log = log.replace("2 errors in 0.1s", "1 error in 0.1s")
++    report = parse_failures(log)
++    w = _evidence(report, "tests/test_w.py::test_w")
++    assert [(e["phase"], e["root_frame"]["kind"]) for e in w] == [("error", "UNKNOWN")]
++    assert report["status"] == "UNKNOWN"
+-- 
+2.43.0
+
