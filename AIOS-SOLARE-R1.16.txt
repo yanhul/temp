@@ -1,0 +1,2356 @@
+{
+  "schema": "AIOS-SOLARE-R1.16",
+  "started": "2026-12-15T06:48:27.512698+00:00",
+  "purpose": "read-only internal_test authority and data-flow audit",
+  "repository": "yanhul/AIOS",
+  "expected_sha": "ec87dac67c4af72766d360e57f1565a774a0bd35",
+  "tests_executed": false,
+  "child_processes_spawned": false,
+  "source_modified": false,
+  "commit_or_push_performed": false,
+  "security_promotion": "BLOCKED",
+  "files_scanned": 220,
+  "parse_errors": [],
+  "profile_references": [
+    {
+      "path": "adapters/bounded_process.py",
+      "line": 424,
+      "test_file": false,
+      "text": "env_profile: str = \"untrusted\","
+    },
+    {
+      "path": "adapters/bounded_process.py",
+      "line": 437,
+      "test_file": false,
+      "text": "child_env = child_process_environment(env, profile=env_profile)"
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "line": 63,
+      "test_file": false,
+      "text": "env_profile: str = \"untrusted\""
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "line": 172,
+      "test_file": false,
+      "text": "env=child_process_environment(profile=self.env_profile),"
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "line": 173,
+      "test_file": false,
+      "text": "env_profile=self.env_profile,"
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 190,
+      "test_file": false,
+      "text": "env_profile: str = \"untrusted\") -> tuple[int, dict]:"
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 216,
+      "test_file": false,
+      "text": "timeout_seconds, max_output_bytes, max_receipt_bytes, env_profile)"
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 222,
+      "test_file": false,
+      "text": "timeout_seconds, max_output_bytes, max_receipt_bytes, env_profile=\"untrusted\"):"
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 253,
+      "test_file": false,
+      "text": "env=child_process_environment(profile=env_profile),"
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 254,
+      "test_file": false,
+      "text": "env_profile=env_profile)"
+    },
+    {
+      "path": "adapters/process.py",
+      "line": 30,
+      "test_file": false,
+      "text": "env_profile: str = \"untrusted\""
+    },
+    {
+      "path": "adapters/process.py",
+      "line": 61,
+      "test_file": false,
+      "text": "env=child_process_environment(profile=self.env_profile),"
+    },
+    {
+      "path": "adapters/process.py",
+      "line": 62,
+      "test_file": false,
+      "text": "env_profile=self.env_profile,"
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "line": 186,
+      "test_file": false,
+      "text": "python: str = sys.executable, env_profile: str = \"untrusted\") -> None:"
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "line": 197,
+      "test_file": false,
+      "text": "self.env_profile = env_profile"
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "line": 201,
+      "test_file": false,
+      "text": "child_env = child_process_environment(profile=self.env_profile)"
+    },
+    {
+      "path": "core/process_env.py",
+      "line": 72,
+      "test_file": false,
+      "text": "mappings. The internal_test profile adds only the non-sensitive test probe"
+    },
+    {
+      "path": "core/process_env.py",
+      "line": 77,
+      "test_file": false,
+      "text": "if profile not in {\"untrusted\", \"internal_test\"}:"
+    },
+    {
+      "path": "core/process_env.py",
+      "line": 84,
+      "test_file": false,
+      "text": "if profile == \"internal_test\":"
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 264,
+      "test_file": true,
+      "text": "def test_internal_test_profile_adds_only_the_non_sensitive_probe_path():"
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 272,
+      "test_file": true,
+      "text": "assert child_process_environment(source, profile=\"internal_test\") == {"
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 113,
+      "test_file": true,
+      "text": "env_profile=\"internal_test\","
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 134,
+      "test_file": true,
+      "text": "env_profile=\"internal_test\","
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 146,
+      "test_file": true,
+      "text": "env_profile=\"internal_test\","
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 175,
+      "test_file": true,
+      "text": "env_profile=\"internal_test\","
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 324,
+      "test_file": true,
+      "text": "project_path=project.name, timeout_seconds=10, env_profile=\"internal_test\","
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 371,
+      "test_file": true,
+      "text": "code, receipt = run_kit(request, timeout_seconds=10, env_profile=\"internal_test\")"
+    }
+  ],
+  "adapter_definitions": [
+    {
+      "path": "adapters/process.py",
+      "class": "SubprocessAdapter",
+      "line": 23,
+      "test_file": false,
+      "snippet": {
+        "start_line": 20,
+        "end_line": 26,
+        "text": "20: \n21: \n22: @dataclass(frozen=True)\n23: class SubprocessAdapter:\n24:     name: str\n25:     command: Sequence[str]\n26:     timeout_seconds: float = 30.0"
+      }
+    }
+  ],
+  "adapter_constructions": [
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 166,
+      "call": "SubprocessAdapter",
+      "enclosing_function": "test_f05_cleanup_status_durably_retained_in_effect",
+      "test_file": true,
+      "keywords": [
+        "name",
+        "command",
+        "timeout_seconds"
+      ],
+      "snippet": {
+        "start_line": 162,
+        "end_line": 170,
+        "text": "162: \n163: \n164: def test_f05_cleanup_status_durably_retained_in_effect(tmp_path):\n165:     _c, cid, pid = setup_authority(tmp_path)\n166:     adapter = SubprocessAdapter(name=\"fake-provider\", command=[sys.executable, \"-c\", \"import time; time.sleep(30)\"],\n167:                                 timeout_seconds=0.5)\n168:     result = execute(str(tmp_path), cid, pid, \"op-timeout\", \"agent:test\", adapter)\n169:     assert result[\"state\"] == \"UNKNOWN\"\n170:     assert \"cleanup_status=CLEANUP_\" in result[\"unknown_reason\"]"
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 149,
+      "call": "SubprocessAdapter",
+      "enclosing_function": "test_subprocess_adapter_child_does_not_receive_provider_key",
+      "test_file": true,
+      "keywords": [
+        "name",
+        "command"
+      ],
+      "snippet": {
+        "start_line": 145,
+        "end_line": 153,
+        "text": "145:         \"'provider_operation_id':'op-1','outcome':'OBSERVED_SUCCESS',\"\n146:         \"'observation':{'child_has_signing_key':\"\n147:         \"'AIOS_PROVIDER_SIGNING_KEYS' in os.environ}}))\"\n148:     )\n149:     adapter = SubprocessAdapter(name=\"provider-a\", command=[sys.executable, \"-c\", code])\n150:     receipt = adapter.execute(\n151:         contract={},\n152:         effect={\"effect_id\": \"effect-1\"},\n153:         attempt_id=\"attempt-1\","
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 255,
+      "call": "SubprocessAdapter",
+      "enclosing_function": "test_signing_grant_rejects_mismatched_adapter_identity",
+      "test_file": true,
+      "keywords": [
+        "name",
+        "command",
+        "signing_key_grant"
+      ],
+      "snippet": {
+        "start_line": 251,
+        "end_line": 259,
+        "text": "251:     )\n252:     grant = grant_provider_signing_key(\n253:         \"provider-a\", authorized_providers=frozenset({\"provider-a\"})\n254:     )\n255:     adapter = SubprocessAdapter(\n256:         name=\"provider-b\",\n257:         command=[sys.executable, \"-c\", \"print('{}')\"],\n258:         signing_key_grant=grant,\n259:     )"
+      }
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "line": 48,
+      "call": "SubprocessAdapter",
+      "enclosing_function": "test_subprocess_adapter_returns_bound_receipt",
+      "test_file": true,
+      "keywords": [
+        "signing_key_grant"
+      ],
+      "snippet": {
+        "start_line": 44,
+        "end_line": 52,
+        "text": "44:         \"import json,sys; r=json.load(sys.stdin); OP='proc-1'; OBS={'exit':0}; \"\n45:         \"from core.provider_authority import ProviderReceiptSigner as S; rec={'provider':'process-provider','effect_id':r['effect']['effect_id'],'attempt_id':r['attempt_id'],'provider_operation_id':OP,'outcome':'OBSERVED_SUCCESS','observation':OBS}; rec['authentication']=S.from_env('process-provider').sign(effect=r['effect'],attempt_id=r['attempt_id'],provider_operation_id=OP,outcome='OBSERVED_SUCCESS',observation=OBS); print(json.dumps(rec))\"\n46:     )\n47:     grant = grant_provider_signing_key(\"process-provider\", authorized_providers=frozenset({\"process-provider\"}))\n48:     adapter = SubprocessAdapter(\"process-provider\", [sys.executable, \"-c\", code], signing_key_grant=grant)\n49:     result = execute(str(tmp_path), cid, pid, \"op-1\", \"agent:test\", adapter)\n50:     assert result[\"state\"] == \"OBSERVED_SUCCESS\"\n51:     assert result[\"provider_observation\"][\"provider_operation_id\"] == \"proc-1\"\n52: "
+      }
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "line": 56,
+      "call": "SubprocessAdapter",
+      "enclosing_function": "test_subprocess_malformed_output_becomes_unknown",
+      "test_file": true,
+      "keywords": [],
+      "snippet": {
+        "start_line": 52,
+        "end_line": 60,
+        "text": "52: \n53: \n54: def test_subprocess_malformed_output_becomes_unknown(tmp_path):\n55:     cid, pid = setup(tmp_path)\n56:     adapter = SubprocessAdapter(\"process-provider\", [sys.executable, \"-c\", \"print('not-json')\"])\n57:     result = execute(str(tmp_path), cid, pid, \"op-1\", \"agent:test\", adapter)\n58:     assert result[\"state\"] == \"UNKNOWN\"\n59:     assert \"JSON\" in result[\"unknown_reason\"]\n60: "
+      }
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "line": 65,
+      "call": "SubprocessAdapter",
+      "enclosing_function": "test_subprocess_timeout_becomes_unknown",
+      "test_file": true,
+      "keywords": [
+        "timeout_seconds"
+      ],
+      "snippet": {
+        "start_line": 61,
+        "end_line": 69,
+        "text": "61: \n62: def test_subprocess_timeout_becomes_unknown(tmp_path):\n63:     cid, pid = setup(tmp_path)\n64:     code = \"import time; time.sleep(1)\"\n65:     adapter = SubprocessAdapter(\"process-provider\", [sys.executable, \"-c\", code], timeout_seconds=0.05)\n66:     result = execute(str(tmp_path), cid, pid, \"op-1\", \"agent:test\", adapter)\n67:     assert result[\"state\"] == \"UNKNOWN\"\n68:     assert \"timed out\" in result[\"unknown_reason\"]\n69: "
+      }
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "line": 74,
+      "call": "SubprocessAdapter",
+      "enclosing_function": "test_subprocess_output_limit_becomes_unknown",
+      "test_file": true,
+      "keywords": [
+        "max_output_bytes"
+      ],
+      "snippet": {
+        "start_line": 70,
+        "end_line": 78,
+        "text": "70: \n71: def test_subprocess_output_limit_becomes_unknown(tmp_path):\n72:     cid, pid = setup(tmp_path)\n73:     code = \"print('x' * 10000)\"\n74:     adapter = SubprocessAdapter(\"process-provider\", [sys.executable, \"-c\", code], max_output_bytes=128)\n75:     result = execute(str(tmp_path), cid, pid, \"op-1\", \"agent:test\", adapter)\n76:     assert result[\"state\"] == \"UNKNOWN\"\n77:     assert \"output limit\" in result[\"unknown_reason\"]\n78: "
+      }
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "line": 84,
+      "call": "SubprocessAdapter",
+      "enclosing_function": "test_subprocess_command_is_not_shell_interpolated",
+      "test_file": true,
+      "keywords": [
+        "signing_key_grant"
+      ],
+      "snippet": {
+        "start_line": 80,
+        "end_line": 88,
+        "text": "80: def test_subprocess_command_is_not_shell_interpolated(tmp_path):\n81:     cid, pid = setup(tmp_path)\n82:     code = \"import json,sys; r=json.load(sys.stdin); OP='proc-safe'; OBS={'safe':True}; \" + \"from core.provider_authority import ProviderReceiptSigner as S; rec={'provider':'process-provider','effect_id':r['effect']['effect_id'],'attempt_id':r['attempt_id'],'provider_operation_id':OP,'outcome':'OBSERVED_SUCCESS','observation':OBS}; rec['authentication']=S.from_env('process-provider').sign(effect=r['effect'],attempt_id=r['attempt_id'],provider_operation_id=OP,outcome='OBSERVED_SUCCESS',observation=OBS); print(json.dumps(rec))\"\n83:     grant = grant_provider_signing_key(\"process-provider\", authorized_providers=frozenset({\"process-provider\"}))\n84:     adapter = SubprocessAdapter(\n85:         \"process-provider\",\n86:         [sys.executable, \"-c\", code, \"literal;not;a;shell;command\"],\n87:         signing_key_grant=grant,\n88:     )"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 142,
+      "call": "SubprocessAdapter",
+      "enclosing_function": "test_site1_subprocess_adapter",
+      "test_file": true,
+      "keywords": [
+        "name",
+        "command",
+        "timeout_seconds",
+        "env_profile"
+      ],
+      "snippet": {
+        "start_line": 138,
+        "end_line": 146,
+        "text": "138: \n139: def test_site1_subprocess_adapter(sandbox):\n140:     from adapters.process import SubprocessAdapter\n141: \n142:     adapter = SubprocessAdapter(\n143:         name=\"probe\",\n144:         command=[sys.executable, sandbox[\"probe\"]],\n145:         timeout_seconds=30,\n146:         env_profile=\"internal_test\","
+      }
+    }
+  ],
+  "profile_assignments": [
+    {
+      "path": "adapters/process.py",
+      "line": 30,
+      "targets": [
+        "env_profile"
+      ],
+      "value": "\"untrusted\"",
+      "enclosing_function": "SubprocessAdapter",
+      "test_file": false,
+      "snippet": {
+        "start_line": 26,
+        "end_line": 34,
+        "text": "26:     timeout_seconds: float = 30.0\n27:     max_output_bytes: int = 64 * 1024\n28:     max_stderr_bytes: int = 64 * 1024\n29:     max_input_bytes: int = 64 * 1024\n30:     env_profile: str = \"untrusted\"\n31:     signing_key_grant: ProviderSigningKeyGrant | None = None\n32: \n33:     def execute(self, *, contract: dict, effect: dict, attempt_id: str) -> ProviderReceipt:\n34:         if not self.name.strip():"
+      }
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "line": 63,
+      "targets": [
+        "env_profile"
+      ],
+      "value": "\"untrusted\"",
+      "enclosing_function": "KicadAdapter",
+      "test_file": false,
+      "snippet": {
+        "start_line": 59,
+        "end_line": 67,
+        "text": "59:     workspace_root: str | None = None\n60:     project_path: str | None = None\n61:     # Deployment-issued receipt signer; None -> receipts are non-authoritative.\n62:     signer: ProviderReceiptSigner | None = None\n63:     env_profile: str = \"untrusted\"\n64: \n65:     def __post_init__(self) -> None:\n66:         if self.name != CAPABILITY:\n67:             raise ValueError(f\"provider name is fixed to {CAPABILITY}\")"
+      }
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "line": 197,
+      "targets": [
+        "self.env_profile"
+      ],
+      "value": "env_profile",
+      "enclosing_function": "__init__",
+      "test_file": false,
+      "snippet": {
+        "start_line": 193,
+        "end_line": 201,
+        "text": "193:         missing = [key for key in required if not self.governance.get(key)]\n194:         if missing:\n195:             raise ValueError(\"missing protected governance: \" + \",\".join(missing))\n196:         self.python = python\n197:         self.env_profile = env_profile\n198: \n199:     def request(self, command: str, **fields: object) -> dict[str, object]:\n200:         payload = {\"command\": command, **fields}\n201:         child_env = child_process_environment(profile=self.env_profile)"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 142,
+      "targets": [
+        "adapter"
+      ],
+      "value": "SubprocessAdapter(\n        name=\"probe\",\n        command=[sys.executable, sandbox[\"probe\"]],\n        timeout_seconds=30,\n        env_profile=\"internal_test\",\n    )",
+      "enclosing_function": "test_site1_subprocess_adapter",
+      "test_file": true,
+      "snippet": {
+        "start_line": 138,
+        "end_line": 146,
+        "text": "138: \n139: def test_site1_subprocess_adapter(sandbox):\n140:     from adapters.process import SubprocessAdapter\n141: \n142:     adapter = SubprocessAdapter(\n143:         name=\"probe\",\n144:         command=[sys.executable, sandbox[\"probe\"]],\n145:         timeout_seconds=30,\n146:         env_profile=\"internal_test\","
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 167,
+      "targets": [
+        "adapter"
+      ],
+      "value": "cls(\n        cli_path=sandbox[\"probe\"],\n        state_path=str(sandbox[\"tmp\"] / \"state.json\"),\n        human_identity=\"audit\",\n        governance={\n            \"policy\": \"p\", \"evidence_criteria\": \"e\", \"promotion_criteria\": \"pc\",\n            \"terminal_conditions\": \"t\", \"trust_roots\": \"r\",\n        },\n        env_profile=\"internal_test\",\n    )",
+      "enclosing_function": "test_site4_gateway_effect_adapter",
+      "test_file": true,
+      "snippet": {
+        "start_line": 163,
+        "end_line": 171,
+        "text": "163:     ]\n164:     assert candidates, \"gateway effect adapter class not found; re-check inventory\"\n165:     cls = candidates[0]\n166: \n167:     adapter = cls(\n168:         cli_path=sandbox[\"probe\"],\n169:         state_path=str(sandbox[\"tmp\"] / \"state.json\"),\n170:         human_identity=\"audit\",\n171:         governance={"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 322,
+      "targets": [
+        "adapter"
+      ],
+      "value": "KicadAdapter(\n        executable=str(cli), workspace_root=str(sandbox[\"tmp\"]),\n        project_path=project.name, timeout_seconds=10, env_profile=\"internal_test\",\n    )",
+      "enclosing_function": "test_kicad_cli_child_environment_is_scrubbed",
+      "test_file": true,
+      "snippet": {
+        "start_line": 318,
+        "end_line": 326,
+        "text": "318: report.write_text(\"No violations\\\\n\", encoding=\"utf-8\")\n319: print(\"fake kicad cli completed\")\n320: \"\"\",\n321:     )\n322:     adapter = KicadAdapter(\n323:         executable=str(cli), workspace_root=str(sandbox[\"tmp\"]),\n324:         project_path=project.name, timeout_seconds=10, env_profile=\"internal_test\",\n325:     )\n326:     effect = {\"effect_id\": \"kicad-p0\", \"attempt_id\": \"kicad-p0:attempt:1\", \"operation\": \"erc_check\"}"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 371,
+      "targets": [
+        ""
+      ],
+      "value": "run_kit(request, timeout_seconds=10, env_profile=\"internal_test\")",
+      "enclosing_function": "test_pcb_eda_kit_child_environment_is_scrubbed",
+      "test_file": true,
+      "snippet": {
+        "start_line": 367,
+        "end_line": 375,
+        "text": "367:     request = PcbEdaRequest(\n368:         task_id=\"pcb-p0-runtime\", input_dir=str(input_dir),\n369:         output_dir=str(output_dir), kit_root=str(kit), phase=\"SCHEMATIC\",\n370:     )\n371:     code, receipt = run_kit(request, timeout_seconds=10, env_profile=\"internal_test\")\n372:     assert code == 0\n373:     assert receipt[\"status\"] == \"PASS\"\n374:     _assert_no_secrets(_read_dump(sandbox), \"PCB-EDA kit runtime\")\n375: "
+      }
+    }
+  ],
+  "profile_argument_flows": [
+    {
+      "path": "adapters/bounded_process.py",
+      "line": 437,
+      "call": "child_process_environment",
+      "enclosing_function": "run_bounded",
+      "test_file": false,
+      "keywords": [
+        "profile"
+      ],
+      "snippet": {
+        "start_line": 433,
+        "end_line": 441,
+        "text": "433:         raise ValueError(\"output limits must be positive\")\n434:     if not cleanup_grace_seconds or cleanup_grace_seconds <= 0:\n435:         raise ValueError(\"cleanup_grace_seconds must be positive\")\n436: \n437:     child_env = child_process_environment(env, profile=env_profile)\n438:     if provider_signing_grant is not None:\n439:         if not isinstance(provider_signing_grant, ProviderSigningKeyGrant):\n440:             raise TypeError(\"provider_signing_grant must be a ProviderSigningKeyGrant\")\n441:         # F3: never put the secret in the child's environment (inherited by every"
+      }
+    },
+    {
+      "path": "adapters/bounded_process.py",
+      "line": 437,
+      "call": "child_process_environment",
+      "keyword": "profile",
+      "expression": {
+        "kind": "name",
+        "name": "env_profile"
+      },
+      "enclosing_function": "run_bounded",
+      "test_file": false,
+      "snippet": {
+        "start_line": 433,
+        "end_line": 441,
+        "text": "433:         raise ValueError(\"output limits must be positive\")\n434:     if not cleanup_grace_seconds or cleanup_grace_seconds <= 0:\n435:         raise ValueError(\"cleanup_grace_seconds must be positive\")\n436: \n437:     child_env = child_process_environment(env, profile=env_profile)\n438:     if provider_signing_grant is not None:\n439:         if not isinstance(provider_signing_grant, ProviderSigningKeyGrant):\n440:             raise TypeError(\"provider_signing_grant must be a ProviderSigningKeyGrant\")\n441:         # F3: never put the secret in the child's environment (inherited by every"
+      }
+    },
+    {
+      "path": "adapters/bounded_process.py",
+      "line": 107,
+      "call": "child_process_environment",
+      "enclosing_function": "_ps_table",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 103,
+        "end_line": 111,
+        "text": "103:     \"\"\"Portable fallback (macOS/BSD): ``ps`` with a bounded timeout.\"\"\"\n104:     try:\n105:         out = subprocess.run([\"ps\", \"-axo\", \"pid=,ppid=,pgid=,stat=\"], stdout=subprocess.PIPE,\n106:                              stderr=subprocess.DEVNULL, timeout=5, check=True,\n107:                              env=child_process_environment()).stdout\n108:     except (OSError, subprocess.SubprocessError):\n109:         return None\n110:     table: dict[int, tuple[str, int, int]] = {}\n111:     for line in out.decode(\"ascii\", \"replace\").splitlines():"
+      }
+    },
+    {
+      "path": "adapters/process.py",
+      "line": 55,
+      "call": "run_bounded",
+      "enclosing_function": "execute",
+      "test_file": false,
+      "keywords": [
+        "input",
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "env",
+        "env_profile",
+        "provider_signing_grant"
+      ],
+      "snippet": {
+        "start_line": 51,
+        "end_line": 59,
+        "text": "51:         if self.signing_key_grant is not None and self.signing_key_grant.provider != self.name:\n52:             raise PermissionError(\"provider signing grant does not match this adapter\")\n53: \n54:         try:\n55:             completed = run_bounded(\n56:                 list(self.command),\n57:                 input=request,\n58:                 timeout=self.timeout_seconds,\n59:                 max_stdout_bytes=self.max_output_bytes,"
+      }
+    },
+    {
+      "path": "adapters/process.py",
+      "line": 55,
+      "call": "run_bounded",
+      "keyword": "env_profile",
+      "expression": {
+        "kind": "attribute",
+        "name": "self.env_profile"
+      },
+      "enclosing_function": "execute",
+      "test_file": false,
+      "snippet": {
+        "start_line": 51,
+        "end_line": 59,
+        "text": "51:         if self.signing_key_grant is not None and self.signing_key_grant.provider != self.name:\n52:             raise PermissionError(\"provider signing grant does not match this adapter\")\n53: \n54:         try:\n55:             completed = run_bounded(\n56:                 list(self.command),\n57:                 input=request,\n58:                 timeout=self.timeout_seconds,\n59:                 max_stdout_bytes=self.max_output_bytes,"
+      }
+    },
+    {
+      "path": "adapters/process.py",
+      "line": 61,
+      "call": "child_process_environment",
+      "enclosing_function": "execute",
+      "test_file": false,
+      "keywords": [
+        "profile"
+      ],
+      "snippet": {
+        "start_line": 57,
+        "end_line": 65,
+        "text": "57:                 input=request,\n58:                 timeout=self.timeout_seconds,\n59:                 max_stdout_bytes=self.max_output_bytes,\n60:                 max_stderr_bytes=self.max_stderr_bytes,\n61:                 env=child_process_environment(profile=self.env_profile),\n62:                 env_profile=self.env_profile,\n63:                 provider_signing_grant=self.signing_key_grant,\n64:             )\n65:         except subprocess.TimeoutExpired as exc:"
+      }
+    },
+    {
+      "path": "adapters/process.py",
+      "line": 61,
+      "call": "child_process_environment",
+      "keyword": "profile",
+      "expression": {
+        "kind": "attribute",
+        "name": "self.env_profile"
+      },
+      "enclosing_function": "execute",
+      "test_file": false,
+      "snippet": {
+        "start_line": 57,
+        "end_line": 65,
+        "text": "57:                 input=request,\n58:                 timeout=self.timeout_seconds,\n59:                 max_stdout_bytes=self.max_output_bytes,\n60:                 max_stderr_bytes=self.max_stderr_bytes,\n61:                 env=child_process_environment(profile=self.env_profile),\n62:                 env_profile=self.env_profile,\n63:                 provider_signing_grant=self.signing_key_grant,\n64:             )\n65:         except subprocess.TimeoutExpired as exc:"
+      }
+    },
+    {
+      "path": "adapters/minimind/runner.py",
+      "line": 127,
+      "call": "child_process_environment",
+      "enclosing_function": "child_environment",
+      "test_file": false,
+      "keywords": [
+        "profile"
+      ],
+      "snippet": {
+        "start_line": 123,
+        "end_line": 131,
+        "text": "123:         if _parent_holds_key(self.name, source):\n124:             raise PermissionError(\n125:                 f\"AIOS parent environment exposes the {self.name!r} provider signing key; \"\n126:                 \"workload receipts would be forgeable by the parent (fail closed)\")\n127:         return child_process_environment(source, profile=\"untrusted\")\n128: \n129:     def execute(self, *, contract: dict, effect: dict, attempt_id: str) -> ProviderReceipt:\n130:         if not self.name.strip():\n131:             raise ValueError(\"provider name must be non-empty\")"
+      }
+    },
+    {
+      "path": "adapters/minimind/runner.py",
+      "line": 127,
+      "call": "child_process_environment",
+      "keyword": "profile",
+      "expression": {
+        "kind": "constant",
+        "value": "untrusted"
+      },
+      "enclosing_function": "child_environment",
+      "test_file": false,
+      "snippet": {
+        "start_line": 123,
+        "end_line": 131,
+        "text": "123:         if _parent_holds_key(self.name, source):\n124:             raise PermissionError(\n125:                 f\"AIOS parent environment exposes the {self.name!r} provider signing key; \"\n126:                 \"workload receipts would be forgeable by the parent (fail closed)\")\n127:         return child_process_environment(source, profile=\"untrusted\")\n128: \n129:     def execute(self, *, contract: dict, effect: dict, attempt_id: str) -> ProviderReceipt:\n130:         if not self.name.strip():\n131:             raise ValueError(\"provider name must be non-empty\")"
+      }
+    },
+    {
+      "path": "adapters/minimind/runner.py",
+      "line": 151,
+      "call": "run_bounded",
+      "enclosing_function": "execute",
+      "test_file": false,
+      "keywords": [
+        "input",
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "env"
+      ],
+      "snippet": {
+        "start_line": 147,
+        "end_line": 155,
+        "text": "147:         if len(request) > self.max_input_bytes:\n148:             raise ValueError(\"MiniMind request exceeds input limit\")\n149: \n150:         try:\n151:             completed = run_bounded(\n152:                 command,\n153:                 input=request,\n154:                 timeout=self.timeout_seconds,\n155:                 max_stdout_bytes=self.max_output_bytes,"
+      }
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 251,
+      "call": "run_bounded",
+      "enclosing_function": "_run_bound",
+      "test_file": false,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "env",
+        "env_profile"
+      ],
+      "snippet": {
+        "start_line": 247,
+        "end_line": 255,
+        "text": "247:     if request.config:\n248:         command += [\"--config\", str(Path(request.config).resolve())]\n249: \n250:     try:\n251:         proc = run_bounded(command, timeout=timeout_seconds,\n252:                            max_stdout_bytes=max_output_bytes, max_stderr_bytes=max_output_bytes,\n253:                            env=child_process_environment(profile=env_profile),\n254:                            env_profile=env_profile)\n255:     except subprocess.TimeoutExpired as exc:"
+      }
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 251,
+      "call": "run_bounded",
+      "keyword": "env_profile",
+      "expression": {
+        "kind": "name",
+        "name": "env_profile"
+      },
+      "enclosing_function": "_run_bound",
+      "test_file": false,
+      "snippet": {
+        "start_line": 247,
+        "end_line": 255,
+        "text": "247:     if request.config:\n248:         command += [\"--config\", str(Path(request.config).resolve())]\n249: \n250:     try:\n251:         proc = run_bounded(command, timeout=timeout_seconds,\n252:                            max_stdout_bytes=max_output_bytes, max_stderr_bytes=max_output_bytes,\n253:                            env=child_process_environment(profile=env_profile),\n254:                            env_profile=env_profile)\n255:     except subprocess.TimeoutExpired as exc:"
+      }
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 253,
+      "call": "child_process_environment",
+      "enclosing_function": "_run_bound",
+      "test_file": false,
+      "keywords": [
+        "profile"
+      ],
+      "snippet": {
+        "start_line": 249,
+        "end_line": 257,
+        "text": "249: \n250:     try:\n251:         proc = run_bounded(command, timeout=timeout_seconds,\n252:                            max_stdout_bytes=max_output_bytes, max_stderr_bytes=max_output_bytes,\n253:                            env=child_process_environment(profile=env_profile),\n254:                            env_profile=env_profile)\n255:     except subprocess.TimeoutExpired as exc:\n256:         raise timeout_error(f\"Audit Kit timed out after {timeout_seconds}s\", exc) from exc\n257:     except OutputLimitExceeded as exc:"
+      }
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 253,
+      "call": "child_process_environment",
+      "keyword": "profile",
+      "expression": {
+        "kind": "name",
+        "name": "env_profile"
+      },
+      "enclosing_function": "_run_bound",
+      "test_file": false,
+      "snippet": {
+        "start_line": 249,
+        "end_line": 257,
+        "text": "249: \n250:     try:\n251:         proc = run_bounded(command, timeout=timeout_seconds,\n252:                            max_stdout_bytes=max_output_bytes, max_stderr_bytes=max_output_bytes,\n253:                            env=child_process_environment(profile=env_profile),\n254:                            env_profile=env_profile)\n255:     except subprocess.TimeoutExpired as exc:\n256:         raise timeout_error(f\"Audit Kit timed out after {timeout_seconds}s\", exc) from exc\n257:     except OutputLimitExceeded as exc:"
+      }
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "line": 167,
+      "call": "run_bounded",
+      "enclosing_function": "execute",
+      "test_file": false,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "cwd",
+        "env",
+        "env_profile"
+      ],
+      "snippet": {
+        "start_line": 163,
+        "end_line": 171,
+        "text": "163:             report.unlink()\n164:         command = self._command(operation, project, report)\n165:         command[0] = cli\n166:         try:\n167:             completed = run_bounded(\n168:                 command, timeout=self.timeout_seconds,\n169:                 max_stdout_bytes=self.max_output_bytes,\n170:                 max_stderr_bytes=self.max_output_bytes,\n171:                 cwd=str(root),"
+      }
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "line": 167,
+      "call": "run_bounded",
+      "keyword": "env_profile",
+      "expression": {
+        "kind": "attribute",
+        "name": "self.env_profile"
+      },
+      "enclosing_function": "execute",
+      "test_file": false,
+      "snippet": {
+        "start_line": 163,
+        "end_line": 171,
+        "text": "163:             report.unlink()\n164:         command = self._command(operation, project, report)\n165:         command[0] = cli\n166:         try:\n167:             completed = run_bounded(\n168:                 command, timeout=self.timeout_seconds,\n169:                 max_stdout_bytes=self.max_output_bytes,\n170:                 max_stderr_bytes=self.max_output_bytes,\n171:                 cwd=str(root),"
+      }
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "line": 172,
+      "call": "child_process_environment",
+      "enclosing_function": "execute",
+      "test_file": false,
+      "keywords": [
+        "profile"
+      ],
+      "snippet": {
+        "start_line": 168,
+        "end_line": 176,
+        "text": "168:                 command, timeout=self.timeout_seconds,\n169:                 max_stdout_bytes=self.max_output_bytes,\n170:                 max_stderr_bytes=self.max_output_bytes,\n171:                 cwd=str(root),\n172:                 env=child_process_environment(profile=self.env_profile),\n173:                 env_profile=self.env_profile,\n174:             )\n175:         except subprocess.TimeoutExpired as exc:\n176:             raise timeout_error(\"KiCad CLI timed out; effect outcome requires reconciliation\", exc) from exc"
+      }
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "line": 172,
+      "call": "child_process_environment",
+      "keyword": "profile",
+      "expression": {
+        "kind": "attribute",
+        "name": "self.env_profile"
+      },
+      "enclosing_function": "execute",
+      "test_file": false,
+      "snippet": {
+        "start_line": 168,
+        "end_line": 176,
+        "text": "168:                 command, timeout=self.timeout_seconds,\n169:                 max_stdout_bytes=self.max_output_bytes,\n170:                 max_stderr_bytes=self.max_output_bytes,\n171:                 cwd=str(root),\n172:                 env=child_process_environment(profile=self.env_profile),\n173:                 env_profile=self.env_profile,\n174:             )\n175:         except subprocess.TimeoutExpired as exc:\n176:             raise timeout_error(\"KiCad CLI timed out; effect outcome requires reconciliation\", exc) from exc"
+      }
+    },
+    {
+      "path": "research/absorption_verifier.py",
+      "line": 37,
+      "call": "child_process_environment",
+      "enclosing_function": "run_independent_tests",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 33,
+        "end_line": 41,
+        "text": "33:     proc = subprocess.run(\n34:         [sys.executable, \"-m\", \"pytest\", \"tests/test_absorption_executor.py\",\n35:          \"tests/test_absorption_pipeline.py\", \"tests/test_absorption_verifier.py\",\n36:          \"tests/test_absorption_repair.py\", \"-v\"],\n37:         capture_output=True, text=True, timeout=120, env=child_process_environment(),\n38:     )\n39:     output = (proc.stdout or \"\") + (proc.stderr or \"\")\n40:     return proc.returncode == 0, hashlib.sha256(output.encode(\"utf-8\")).hexdigest()\n41: "
+      }
+    },
+    {
+      "path": "research/absorption_repair.py",
+      "line": 23,
+      "call": "child_process_environment",
+      "enclosing_function": "_tests",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 19,
+        "end_line": 27,
+        "text": "19:     return hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()\n20: \n21: def _tests():\n22:     p = subprocess.run([sys.executable, \"-m\", \"pytest\", *TESTS, \"-q\"],\n23:                         capture_output=True, text=True, timeout=180, env=child_process_environment())\n24:     return p.returncode == 0, _digest((p.stdout or \"\") + (p.stderr or \"\"))\n25: \n26: def _output_path():\n27:     \"\"\"Resolve at call time so pytest fixtures and child processes can isolate writes.\"\"\""
+      }
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "line": 201,
+      "call": "child_process_environment",
+      "enclosing_function": "request",
+      "test_file": false,
+      "keywords": [
+        "profile"
+      ],
+      "snippet": {
+        "start_line": 197,
+        "end_line": 205,
+        "text": "197:         self.env_profile = env_profile\n198: \n199:     def request(self, command: str, **fields: object) -> dict[str, object]:\n200:         payload = {\"command\": command, **fields}\n201:         child_env = child_process_environment(profile=self.env_profile)\n202:         # Public verification material is not a credential. Forward it only to\n203:         # the gateway verifier process, never to generic/untrusted workloads.\n204:         public_retry_keys = os.environ.get(\"AIOS_GATEWAY_RETRY_PUBLIC_KEYS\")\n205:         if isinstance(public_retry_keys, str) and public_retry_keys.strip():"
+      }
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "line": 201,
+      "call": "child_process_environment",
+      "keyword": "profile",
+      "expression": {
+        "kind": "attribute",
+        "name": "self.env_profile"
+      },
+      "enclosing_function": "request",
+      "test_file": false,
+      "snippet": {
+        "start_line": 197,
+        "end_line": 205,
+        "text": "197:         self.env_profile = env_profile\n198: \n199:     def request(self, command: str, **fields: object) -> dict[str, object]:\n200:         payload = {\"command\": command, **fields}\n201:         child_env = child_process_environment(profile=self.env_profile)\n202:         # Public verification material is not a credential. Forward it only to\n203:         # the gateway verifier process, never to generic/untrusted workloads.\n204:         public_retry_keys = os.environ.get(\"AIOS_GATEWAY_RETRY_PUBLIC_KEYS\")\n205:         if isinstance(public_retry_keys, str) and public_retry_keys.strip():"
+      }
+    },
+    {
+      "path": "core/git_safe.py",
+      "line": 179,
+      "call": "child_process_environment",
+      "enclosing_function": "git_environment",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 175,
+        "end_line": 183,
+        "text": "175: _GITHUB_URL = re.compile(r\"^https://github\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\\.git)$\")\n176: \n177: \n178: def git_environment(object_format: str = \"sha1\") -> dict[str, str]:\n179:     env = child_process_environment()\n180:     env.update({\n181:         \"GIT_CONFIG_NOSYSTEM\": \"1\",\n182:         \"GIT_CONFIG_GLOBAL\": os.devnull,\n183:         \"GIT_ATTR_NOSYSTEM\": \"1\","
+      }
+    },
+    {
+      "path": "core/git_safe.py",
+      "line": 206,
+      "call": "child_process_environment",
+      "enclosing_function": "_require_git_version",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 202,
+        "end_line": 210,
+        "text": "202: def _require_git_version() -> None:\n203:     if not _VERSION_CACHE:\n204:         with tempfile.TemporaryDirectory(prefix=\"aios-git-version-\") as neutral:\n205:             proc = subprocess.run((\"git\", \"version\"), cwd=neutral, capture_output=True, text=True,\n206:                                   check=False, env=child_process_environment())\n207:         m = re.search(r\"(\\d+)\\.(\\d+)\", proc.stdout or \"\")\n208:         _VERSION_CACHE.append((int(m.group(1)), int(m.group(2))) if m and proc.returncode == 0 else (0, 0))\n209:     if _VERSION_CACHE[0] < _MIN_GIT:\n210:         raise GitPolicyError("
+      }
+    },
+    {
+      "path": "core/trusted_test_evidence.py",
+      "line": 285,
+      "call": "child_process_environment",
+      "enclosing_function": "run_pytest_with_oracle",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 281,
+        "end_line": 289,
+        "text": "281:     env_args = [f\"{k}={v}\" for k, v in sorted(run_env.items())]\n282:     command = list(launch_prefix) + [\"env\", \"-i\", *env_args, *args]\n283:     proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,\n284:                             stderr=subprocess.PIPE, start_new_session=True,\n285:                             env=child_process_environment())\n286:     timed_out = False\n287:     try:\n288:         out, err = proc.communicate(input=b\"\", timeout=timeout)\n289:     except subprocess.TimeoutExpired:"
+      }
+    },
+    {
+      "path": "tests/test_subprocess_env_call_sites.py",
+      "line": 248,
+      "call": "child_process_environment",
+      "enclosing_function": "test_minimind_adapter_still_runs_as_a_script",
+      "test_file": true,
+      "keywords": [],
+      "snippet": {
+        "start_line": 244,
+        "end_line": 252,
+        "text": "244:     import json\n245:     import sys\n246:     from core.process_env import child_process_environment\n247: \n248:     env = child_process_environment()\n249:     env[\"MINIMIND_ROOT\"] = str(tmp_path)\n250:     proc = subprocess.run(\n251:         [sys.executable, str(ROOT / \"adapters\" / \"minimind\" / \"adapter.py\")],\n252:         cwd=str(tmp_path), capture_output=True, text=True, env=env, timeout=60,"
+      }
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 103,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_descendant_holding_stdout_after_normal_exit_is_reaped",
+      "test_file": true,
+      "keywords": [
+        "timeout"
+      ],
+      "snippet": {
+        "start_line": 99,
+        "end_line": 107,
+        "text": "99: def test_f05_descendant_holding_stdout_after_normal_exit_is_reaped(tmp_path):\n100:     pidfile = tmp_path / \"gc.pid\"\n101:     script = _spawn_tree(pidfile) + \"print('done', flush=True)\\n\"  # parent exits; grandchild keeps stdout\n102:     start = time.monotonic()\n103:     result = run_bounded([sys.executable, \"-c\", script], timeout=30, **LIMITS)\n104:     assert result.returncode == 0 and b\"done\" in result.stdout\n105:     assert result.cleanup[\"status\"] == bp.CLEANUP_CONFIRMED and result.cleanup[\"pipes_closed\"]\n106:     assert _wait_dead(int(pidfile.read_text()))\n107:     assert time.monotonic() - start < 10"
+      }
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 195,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_windows_normal_exit_reaps_pipe_holding_descendant",
+      "test_file": true,
+      "keywords": [
+        "timeout"
+      ],
+      "snippet": {
+        "start_line": 191,
+        "end_line": 199,
+        "text": "191: def test_f05_windows_normal_exit_reaps_pipe_holding_descendant(tmp_path):\n192:     pidfile = tmp_path / \"gc.pid\"\n193:     script = _spawn_tree(pidfile) + \"print('done', flush=True)\\n\"\n194:     start = time.monotonic()\n195:     result = run_bounded([sys.executable, \"-c\", script], timeout=30, **LIMITS)\n196:     assert result.cleanup[\"status\"] == bp.CLEANUP_CONFIRMED and b\"done\" in result.stdout\n197:     assert time.monotonic() - start < 20\n198: \n199: "
+      }
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 61,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_overflow_kills_tree_and_retains_cleanup",
+      "test_file": true,
+      "keywords": [
+        "timeout"
+      ],
+      "snippet": {
+        "start_line": 57,
+        "end_line": 65,
+        "text": "57: @pytest.mark.parametrize(\"stream\", [\"stdout\", \"stderr\"])\n58: def test_f05_overflow_kills_tree_and_retains_cleanup(stream):\n59:     start = time.monotonic()\n60:     with pytest.raises(OutputLimitExceeded) as info:\n61:         run_bounded([sys.executable, \"-c\", f\"import sys\\nwhile True: sys.{stream}.write('x'*65536)\"],\n62:                     timeout=30, **LIMITS)\n63:     assert info.value.stream == stream\n64:     assert info.value.cleanup[\"status\"] in bp.CLEANUP_STATUSES\n65:     assert \"cleanup_status=\" in str(info.value)"
+      }
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 74,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_overflow_from_grandchild_kills_grandchild",
+      "test_file": true,
+      "keywords": [
+        "timeout"
+      ],
+      "snippet": {
+        "start_line": 70,
+        "end_line": 78,
+        "text": "70: def test_f05_overflow_from_grandchild_kills_grandchild(tmp_path):\n71:     pidfile = tmp_path / \"gc.pid\"\n72:     script = _spawn_tree(pidfile, child_body=\"import sys\\nwhile True: sys.stdout.write('y'*65536)\") + \"time.sleep(60)\\n\"\n73:     with pytest.raises(OutputLimitExceeded) as info:\n74:         run_bounded([sys.executable, \"-c\", script], timeout=30, **LIMITS)\n75:     assert info.value.cleanup[\"status\"] == bp.CLEANUP_CONFIRMED\n76:     assert _wait_dead(int(pidfile.read_text()))\n77: \n78: "
+      }
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 90,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_timeout_kills_child_and_grandchild",
+      "test_file": true,
+      "keywords": [
+        "timeout"
+      ],
+      "snippet": {
+        "start_line": 86,
+        "end_line": 94,
+        "text": "86:         \"subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'])\\n\"\n87:         \"time.sleep(60)\")) + \"time.sleep(60)\\n\"\n88:     start = time.monotonic()\n89:     with pytest.raises(subprocess.TimeoutExpired) as info:\n90:         run_bounded([sys.executable, \"-c\", script + \"\\n\"], timeout=4, **LIMITS)\n91:     cleanup = info.value.cleanup\n92:     assert cleanup[\"status\"] == bp.CLEANUP_CONFIRMED and cleanup[\"direct_child_exited\"], cleanup\n93:     assert cleanup[\"survivors\"] == [] and cleanup[\"pipes_closed\"] is True\n94:     assert _wait_dead(int(pidfile.read_text()))"
+      }
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 138,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_cleanup_failure_is_reported_and_original_error_preserved",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "cleanup_grace_seconds"
+      ],
+      "snippet": {
+        "start_line": 134,
+        "end_line": 142,
+        "text": "134:     monkeypatch.setattr(bp, \"_proc_table\", lambda: {**(real() or {}), 999999: (\"S\", 1, -1)})\n135:     monkeypatch.setattr(bp, \"_live_members\", lambda table, pgid, tracked: [999999])\n136:     start = time.monotonic()\n137:     with pytest.raises(subprocess.TimeoutExpired) as info:\n138:         run_bounded([sys.executable, \"-c\", \"import time; time.sleep(60)\"], timeout=0.5,\n139:                     cleanup_grace_seconds=0.5, **LIMITS)\n140:     assert info.value.cleanup[\"status\"] == bp.CLEANUP_FAILED\n141:     assert info.value.cleanup[\"survivors\"] == [999999]\n142:     assert time.monotonic() - start < 6"
+      }
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 149,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_unverifiable_cleanup_is_unknown_and_fails_closed",
+      "test_file": true,
+      "keywords": [
+        "timeout"
+      ],
+      "snippet": {
+        "start_line": 145,
+        "end_line": 153,
+        "text": "145: @posix_only\n146: def test_f05_unverifiable_cleanup_is_unknown_and_fails_closed(monkeypatch):\n147:     monkeypatch.setattr(bp, \"_proc_table\", lambda: None)\n148:     with pytest.raises(ProcessCleanupError) as info:\n149:         run_bounded([sys.executable, \"-c\", \"print('ok')\"], timeout=10, **LIMITS)\n150:     assert info.value.cleanup[\"status\"] == bp.CLEANUP_UNKNOWN\n151: \n152: \n153: def test_f05_cleanup_exception_never_masks_and_is_unknown(monkeypatch):"
+      }
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 159,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_cleanup_exception_never_masks_and_is_unknown",
+      "test_file": true,
+      "keywords": [
+        "timeout"
+      ],
+      "snippet": {
+        "start_line": 155,
+        "end_line": 163,
+        "text": "155:         raise RuntimeError(\"cleanup exploded\")\n156:     monkeypatch.setattr(bp, \"_posix_cleanup\", boom)\n157:     monkeypatch.setattr(bp, \"_windows_cleanup\", boom)\n158:     with pytest.raises(subprocess.TimeoutExpired) as info:\n159:         run_bounded([sys.executable, \"-c\", \"import time; time.sleep(3)\"], timeout=0.3, **LIMITS)\n160:     assert info.value.cleanup[\"status\"] == bp.CLEANUP_UNKNOWN\n161:     assert \"cleanup exploded\" in info.value.cleanup[\"error\"]\n162: \n163: "
+      }
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 182,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_windows_job_object_kills_and_verifies_grandchild",
+      "test_file": true,
+      "keywords": [
+        "timeout"
+      ],
+      "snippet": {
+        "start_line": 178,
+        "end_line": 186,
+        "text": "178: def test_f05_windows_job_object_kills_and_verifies_grandchild(tmp_path):\n179:     pidfile = tmp_path / \"gc.pid\"\n180:     script = _spawn_tree(pidfile) + \"time.sleep(60)\\n\"\n181:     with pytest.raises(subprocess.TimeoutExpired) as info:\n182:         run_bounded([sys.executable, \"-c\", script], timeout=3, **LIMITS)\n183:     assert info.value.cleanup[\"status\"] == bp.CLEANUP_CONFIRMED\n184:     assert info.value.cleanup[\"verified_scope\"].startswith(\"job_object\")\n185:     gc = int(pidfile.read_text())\n186:     out = subprocess.run([\"tasklist\", \"/FI\", f\"PID eq {gc}\", \"/NH\"], capture_output=True, text=True, timeout=30)"
+      }
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 117,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_escaped_descendant_holding_pipe_fails_closed_without_hanging",
+      "test_file": true,
+      "keywords": [
+        "timeout"
+      ],
+      "snippet": {
+        "start_line": 113,
+        "end_line": 121,
+        "text": "113:     script = _spawn_tree(pidfile, extra=\",start_new_session=True\") + \"print('done', flush=True)\\n\"\n114:     start = time.monotonic()\n115:     try:\n116:         with pytest.raises(ProcessCleanupError) as info:\n117:             run_bounded([sys.executable, \"-c\", script], timeout=30, **LIMITS)\n118:         assert info.value.cleanup[\"status\"] in (bp.CLEANUP_FAILED, bp.CLEANUP_UNKNOWN)\n119:         assert info.value.cleanup[\"pipes_closed\"] is False\n120:         assert info.value.result.returncode == 0  # original outcome kept alongside cleanup failure\n121:         assert time.monotonic() - start < 15"
+      }
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 184,
+      "call": "run_bounded",
+      "enclosing_function": "_run_child",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "cwd",
+        "provider_signing_grant"
+      ],
+      "snippet": {
+        "start_line": 180,
+        "end_line": 188,
+        "text": "180: \n181: def _run_child(monkeypatch, code):\n182:     from adapters.bounded_process import run_bounded\n183: \n184:     proc = run_bounded([sys.executable, \"-c\", code], timeout=30, max_stdout_bytes=8192,\n185:                        max_stderr_bytes=8192, cwd=str(ROOT), provider_signing_grant=_grant(monkeypatch))\n186:     assert proc.returncode == 0, proc.stderr\n187:     return json.loads(proc.stdout.decode().strip().splitlines()[-1])\n188: "
+      }
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 228,
+      "call": "run_bounded",
+      "enclosing_function": "test_f3_consuming_child_becomes_nondumpable",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "cwd",
+        "provider_signing_grant"
+      ],
+      "snippet": {
+        "start_line": 224,
+        "end_line": 232,
+        "text": "224:             \"before = _prctl(PR_GET_DUMPABLE); c()\\n\"\n225:             \"print(json.dumps({'before': before, 'after': _prctl(PR_GET_DUMPABLE)}))\")\n226:     from adapters.bounded_process import run_bounded\n227: \n228:     proc = run_bounded([sys.executable, \"-c\", code], timeout=30, max_stdout_bytes=4096,\n229:                        max_stderr_bytes=4096, cwd=str(ROOT), provider_signing_grant=_grant(monkeypatch))\n230:     assert proc.returncode == 0, proc.stderr\n231:     assert json.loads(proc.stdout.decode()) == {\"before\": 1, \"after\": 0}\n232: "
+      }
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 75,
+      "call": "child_process_environment",
+      "enclosing_function": "test_f1_spawn_fails_closed_when_nondumpable_cannot_be_established",
+      "test_file": true,
+      "keywords": [],
+      "snippet": {
+        "start_line": 71,
+        "end_line": 79,
+        "text": "71:     from adapters.bounded_process import run_bounded\n72: \n73:     monkeypatch.setattr(parent_hardening, \"_prctl\", lambda *a: -1)\n74:     with pytest.raises(parent_hardening.ParentEnvironExposureError):\n75:         child_process_environment({\"PATH\": \"/usr/bin\"})\n76:     with pytest.raises(parent_hardening.ParentEnvironExposureError):\n77:         run_bounded([sys.executable, \"-c\", \"print(1)\"], timeout=5,\n78:                     max_stdout_bytes=64, max_stderr_bytes=64)\n79: "
+      }
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 77,
+      "call": "run_bounded",
+      "enclosing_function": "test_f1_spawn_fails_closed_when_nondumpable_cannot_be_established",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes"
+      ],
+      "snippet": {
+        "start_line": 73,
+        "end_line": 81,
+        "text": "73:     monkeypatch.setattr(parent_hardening, \"_prctl\", lambda *a: -1)\n74:     with pytest.raises(parent_hardening.ParentEnvironExposureError):\n75:         child_process_environment({\"PATH\": \"/usr/bin\"})\n76:     with pytest.raises(parent_hardening.ParentEnvironExposureError):\n77:         run_bounded([sys.executable, \"-c\", \"print(1)\"], timeout=5,\n78:                     max_stdout_bytes=64, max_stderr_bytes=64)\n79: \n80: \n81: @pytest.mark.skipif(not LINUX, reason=\"Linux-only\")"
+      }
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 120,
+      "call": "child_process_environment",
+      "enclosing_function": "test_f1_risk_acceptance_flag_is_not_forwarded_to_children",
+      "test_file": true,
+      "keywords": [],
+      "snippet": {
+        "start_line": 116,
+        "end_line": 124,
+        "text": "116: \n117: def test_f1_risk_acceptance_flag_is_not_forwarded_to_children():\n118:     from core.process_env import child_process_environment\n119: \n120:     assert \"AIOS_ACCEPT_UNPROTECTED_PARENT_ENVIRON\" not in child_process_environment(\n121:         {\"PATH\": \"x\", \"AIOS_ACCEPT_UNPROTECTED_PARENT_ENVIRON\": \"1\"})\n122: \n123: \n124: @pytest.mark.skipif(LINUX, reason=\"runtime check of the non-Linux contract\")"
+      }
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 132,
+      "call": "run_bounded",
+      "enclosing_function": "test_f1_native_non_linux_spawn_refused_without_risk_acceptance",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes"
+      ],
+      "snippet": {
+        "start_line": 128,
+        "end_line": 136,
+        "text": "128: \n129:     monkeypatch.delenv(\"AIOS_ACCEPT_UNPROTECTED_PARENT_ENVIRON\", raising=False)\n130:     monkeypatch.setenv(\"GITHUB_TOKEN\", \"synthetic-token\")\n131:     with pytest.raises(ParentEnvironExposureError):\n132:         run_bounded([sys.executable, \"-c\", \"print(1)\"], timeout=10,\n133:                     max_stdout_bytes=64, max_stderr_bytes=64)\n134: \n135: \n136: # ---------------------------------------------------------------- F3"
+      }
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "line": 236,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_stdout_flood_is_killed_before_buffering_everything",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes"
+      ],
+      "snippet": {
+        "start_line": 232,
+        "end_line": 240,
+        "text": "232: \n233: def test_f05_stdout_flood_is_killed_before_buffering_everything():\n234:     start = time.monotonic()\n235:     with pytest.raises(OutputLimitExceeded) as info:\n236:         run_bounded([sys.executable, \"-c\", \"import sys\\nwhile True: sys.stdout.write('x'*65536)\"],\n237:                     timeout=30, max_stdout_bytes=1024, max_stderr_bytes=1024)\n238:     assert info.value.stream == \"stdout\"\n239:     assert time.monotonic() - start < 10\n240: "
+      }
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "line": 244,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_stderr_is_capped_too",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes"
+      ],
+      "snippet": {
+        "start_line": 240,
+        "end_line": 248,
+        "text": "240: \n241: \n242: def test_f05_stderr_is_capped_too():\n243:     with pytest.raises(OutputLimitExceeded) as info:\n244:         run_bounded([sys.executable, \"-c\", \"import sys\\nwhile True: sys.stderr.write('x'*65536)\"],\n245:                     timeout=30, max_stdout_bytes=1024, max_stderr_bytes=1024)\n246:     assert info.value.stream == \"stderr\"\n247: \n248: "
+      }
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "line": 257,
+      "call": "run_bounded",
+      "enclosing_function": "test_f05_timeout_kills_process_tree",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes"
+      ],
+      "snippet": {
+        "start_line": 253,
+        "end_line": 261,
+        "text": "253:               \"p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'])\\n\"\n254:               f\"open({str(pidfile)!r},'w').write(str(p.pid))\\n\"\n255:               \"time.sleep(60)\\n\")\n256:     with pytest.raises(subprocess.TimeoutExpired) as info:\n257:         run_bounded([sys.executable, \"-c\", script], timeout=1.5,\n258:                     max_stdout_bytes=1024, max_stderr_bytes=1024)\n259:     assert info.value.cleanup[\"status\"] == \"CLEANUP_CONFIRMED\" and info.value.cleanup[\"direct_child_exited\"]\n260:     grandchild = int(pidfile.read_text())\n261:     for _ in range(50):"
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 90,
+      "call": "run_bounded",
+      "enclosing_function": "test_real_child_process_cannot_read_parent_credentials",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes"
+      ],
+      "snippet": {
+        "start_line": 86,
+        "end_line": 94,
+        "text": "86:     monkeypatch.setenv(\"GITHUB_TOKEN\", \"synthetic-gh-token\")\n87:     monkeypatch.setenv(\"AIOS_PROVIDER_SIGNING_KEYS\", '{\"provider-a\":\"synthetic-signing-secret\"}')\n88:     monkeypatch.setenv(\"PYTHONPATH\", \"/synthetic/hijack\")\n89:     code = \"import json,os; print(json.dumps(dict(os.environ)))\"\n90:     proc = run_bounded(\n91:         [sys.executable, \"-c\", code],\n92:         timeout=10,\n93:         max_stdout_bytes=16384,\n94:         max_stderr_bytes=4096,"
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 113,
+      "call": "run_bounded",
+      "enclosing_function": "test_explicit_env_cannot_reintroduce_credentials",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "env"
+      ],
+      "snippet": {
+        "start_line": 109,
+        "end_line": 117,
+        "text": "109:         \"FUTURE_UNKNOWN_CREDENTIAL\": \"synthetic-credential\",\n110:         \"AIOS_PROVIDER_SIGNING_KEYS\": '{\"provider-a\":\"synthetic-secret\"}',\n111:         \"PYTHONPATH\": \"/tmp/hijack\",\n112:     })\n113:     proc = run_bounded(\n114:         [sys.executable, \"-c\", \"import json,os; print(json.dumps(dict(os.environ)))\"],\n115:         timeout=10,\n116:         max_stdout_bytes=16384,\n117:         max_stderr_bytes=4096,"
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 224,
+      "call": "run_bounded",
+      "enclosing_function": "test_signing_grant_is_explicit_and_provider_scoped",
+      "test_file": true,
+      "keywords": [
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "cwd",
+        "provider_signing_grant"
+      ],
+      "snippet": {
+        "start_line": 220,
+        "end_line": 228,
+        "text": "220:     code = (\"import json,os\\n\"\n221:             \"env_has = 'AIOS_PROVIDER_SIGNING_KEYS' in os.environ\\n\"\n222:             \"from core.provider_authority import consume_inherited_provider_signing_keys as c\\n\"\n223:             \"print(json.dumps({'env_has': env_has, 'keys': c()}))\")\n224:     proc = run_bounded(\n225:         [sys.executable, \"-c\", code],\n226:         timeout=10,\n227:         max_stdout_bytes=4096,\n228:         max_stderr_bytes=4096,"
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 23,
+      "call": "child_process_environment",
+      "enclosing_function": "test_allowlist_does_not_mutate_caller_mapping",
+      "test_file": true,
+      "keywords": [],
+      "snippet": {
+        "start_line": 19,
+        "end_line": 27,
+        "text": "19:         \"LD_PRELOAD\": \"/tmp/evil.so\",\n20:         \"UNRELATED_CONFIGURATION\": \"not-allowlisted\",\n21:     }\n22:     before = dict(source)\n23:     assert child_process_environment(source) == {\"PATH\": \"/usr/bin\", \"HOME\": \"/tmp\"}\n24:     assert source == before\n25: \n26: \n27: def test_secret_name_detection_is_case_insensitive_and_catches_future_credentials():"
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 60,
+      "call": "child_process_environment",
+      "enclosing_function": "test_posix_allowlist_excludes_unknown_and_sensitive_values",
+      "test_file": true,
+      "keywords": [
+        "platform_name"
+      ],
+      "snippet": {
+        "start_line": 56,
+        "end_line": 64,
+        "text": "56:         \"PYTHONPATH\": \"/tmp/hijack\",\n57:         \"LD_PRELOAD\": \"/tmp/evil.so\",\n58:         \"UNRELATED_CONFIGURATION\": \"drop-me\",\n59:     }\n60:     assert child_process_environment(source, platform_name=\"posix\") == {\n61:         \"PATH\": \"/usr/bin\",\n62:         \"HOME\": \"/tmp\",\n63:         \"LANG\": \"C.UTF-8\",\n64:         \"LC_MESSAGES\": \"C\","
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 76,
+      "call": "child_process_environment",
+      "enclosing_function": "test_windows_allowlist_is_case_insensitive_and_drops_secrets_and_hooks",
+      "test_file": true,
+      "keywords": [
+        "platform_name"
+      ],
+      "snippet": {
+        "start_line": 72,
+        "end_line": 80,
+        "text": "72:         \"github_token\": \"synthetic-token\",\n73:         \"pythonpath\": r\"C:\\attacker\",\n74:         \"ComSpec\": r\"C:\\Windows\\System32\\cmd.exe\",\n75:     }\n76:     assert child_process_environment(source, platform_name=\"nt\") == {\n77:         \"Path\": r\"C:\\Windows\\System32\",\n78:         \"SystemRoot\": r\"C:\\Windows\",\n79:         \"ComSpec\": r\"C:\\Windows\\System32\\cmd.exe\",\n80:     }"
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 161,
+      "call": "child_process_environment",
+      "enclosing_function": "test_environment_mapping_must_be_a_mapping",
+      "test_file": true,
+      "keywords": [],
+      "snippet": {
+        "start_line": 157,
+        "end_line": 165,
+        "text": "157: \n158: def test_environment_mapping_must_be_a_mapping():\n159:     import pytest\n160:     with pytest.raises(ValueError):\n161:         child_process_environment([\"PATH=/usr/bin\"])\n162: \n163: \n164: def test_gateway_receives_only_its_public_verifier_keys(monkeypatch, tmp_path):\n165:     from types import SimpleNamespace"
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 271,
+      "call": "child_process_environment",
+      "enclosing_function": "test_internal_test_profile_adds_only_the_non_sensitive_probe_path",
+      "test_file": true,
+      "keywords": [],
+      "snippet": {
+        "start_line": 267,
+        "end_line": 275,
+        "text": "267:         \"AIOS_TEST_ENV_DUMP\": \"/tmp/env-dump.json\",\n268:         \"GITHUB_TOKEN\": \"synthetic-token\",\n269:         \"PYTHONPATH\": \"/tmp/hijack\",\n270:     }\n271:     assert child_process_environment(source) == {\"PATH\": \"/usr/bin\"}\n272:     assert child_process_environment(source, profile=\"internal_test\") == {\n273:         \"PATH\": \"/usr/bin\",\n274:         \"AIOS_TEST_ENV_DUMP\": \"/tmp/env-dump.json\",\n275:     }"
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 272,
+      "call": "child_process_environment",
+      "enclosing_function": "test_internal_test_profile_adds_only_the_non_sensitive_probe_path",
+      "test_file": true,
+      "keywords": [
+        "profile"
+      ],
+      "snippet": {
+        "start_line": 268,
+        "end_line": 276,
+        "text": "268:         \"GITHUB_TOKEN\": \"synthetic-token\",\n269:         \"PYTHONPATH\": \"/tmp/hijack\",\n270:     }\n271:     assert child_process_environment(source) == {\"PATH\": \"/usr/bin\"}\n272:     assert child_process_environment(source, profile=\"internal_test\") == {\n273:         \"PATH\": \"/usr/bin\",\n274:         \"AIOS_TEST_ENV_DUMP\": \"/tmp/env-dump.json\",\n275:     }\n276: "
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 272,
+      "call": "child_process_environment",
+      "keyword": "profile",
+      "expression": {
+        "kind": "constant",
+        "value": "internal_test"
+      },
+      "enclosing_function": "test_internal_test_profile_adds_only_the_non_sensitive_probe_path",
+      "test_file": true,
+      "snippet": {
+        "start_line": 268,
+        "end_line": 276,
+        "text": "268:         \"GITHUB_TOKEN\": \"synthetic-token\",\n269:         \"PYTHONPATH\": \"/tmp/hijack\",\n270:     }\n271:     assert child_process_environment(source) == {\"PATH\": \"/usr/bin\"}\n272:     assert child_process_environment(source, profile=\"internal_test\") == {\n273:         \"PATH\": \"/usr/bin\",\n274:         \"AIOS_TEST_ENV_DUMP\": \"/tmp/env-dump.json\",\n275:     }\n276: "
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 106,
+      "call": "run_bounded",
+      "enclosing_function": "test_run_bounded_inherits_secrets",
+      "test_file": true,
+      "keywords": [
+        "input",
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "env",
+        "env_profile"
+      ],
+      "snippet": {
+        "start_line": 102,
+        "end_line": 110,
+        "text": "102: \n103: def test_run_bounded_inherits_secrets(sandbox):\n104:     from adapters.bounded_process import run_bounded\n105: \n106:     run_bounded(\n107:         [sys.executable, sandbox[\"probe\"]],\n108:         input=b\"{}\",\n109:         timeout=30,\n110:         max_stdout_bytes=65536,"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 106,
+      "call": "run_bounded",
+      "keyword": "env_profile",
+      "expression": {
+        "kind": "constant",
+        "value": "internal_test"
+      },
+      "enclosing_function": "test_run_bounded_inherits_secrets",
+      "test_file": true,
+      "snippet": {
+        "start_line": 102,
+        "end_line": 110,
+        "text": "102: \n103: def test_run_bounded_inherits_secrets(sandbox):\n104:     from adapters.bounded_process import run_bounded\n105: \n106:     run_bounded(\n107:         [sys.executable, sandbox[\"probe\"]],\n108:         input=b\"{}\",\n109:         timeout=30,\n110:         max_stdout_bytes=65536,"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 127,
+      "call": "run_bounded",
+      "enclosing_function": "test_run_bounded_scrubs_explicit_environment",
+      "test_file": true,
+      "keywords": [
+        "input",
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "env",
+        "env_profile"
+      ],
+      "snippet": {
+        "start_line": 123,
+        "end_line": 131,
+        "text": "123:     from adapters.bounded_process import run_bounded\n124: \n125:     explicit = dict(os.environ)\n126:     explicit.update(FAKE)\n127:     run_bounded(\n128:         [sys.executable, sandbox[\"probe\"]],\n129:         input=b\"{}\",\n130:         timeout=30,\n131:         max_stdout_bytes=65536,"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 127,
+      "call": "run_bounded",
+      "keyword": "env_profile",
+      "expression": {
+        "kind": "constant",
+        "value": "internal_test"
+      },
+      "enclosing_function": "test_run_bounded_scrubs_explicit_environment",
+      "test_file": true,
+      "snippet": {
+        "start_line": 123,
+        "end_line": 131,
+        "text": "123:     from adapters.bounded_process import run_bounded\n124: \n125:     explicit = dict(os.environ)\n126:     explicit.update(FAKE)\n127:     run_bounded(\n128:         [sys.executable, sandbox[\"probe\"]],\n129:         input=b\"{}\",\n130:         timeout=30,\n131:         max_stdout_bytes=65536,"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 142,
+      "call": "SubprocessAdapter",
+      "keyword": "env_profile",
+      "expression": {
+        "kind": "constant",
+        "value": "internal_test"
+      },
+      "enclosing_function": "test_site1_subprocess_adapter",
+      "test_file": true,
+      "snippet": {
+        "start_line": 138,
+        "end_line": 146,
+        "text": "138: \n139: def test_site1_subprocess_adapter(sandbox):\n140:     from adapters.process import SubprocessAdapter\n141: \n142:     adapter = SubprocessAdapter(\n143:         name=\"probe\",\n144:         command=[sys.executable, sandbox[\"probe\"]],\n145:         timeout_seconds=30,\n146:         env_profile=\"internal_test\","
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 167,
+      "call": "cls",
+      "keyword": "env_profile",
+      "expression": {
+        "kind": "constant",
+        "value": "internal_test"
+      },
+      "enclosing_function": "test_site4_gateway_effect_adapter",
+      "test_file": true,
+      "snippet": {
+        "start_line": 163,
+        "end_line": 171,
+        "text": "163:     ]\n164:     assert candidates, \"gateway effect adapter class not found; re-check inventory\"\n165:     cls = candidates[0]\n166: \n167:     adapter = cls(\n168:         cli_path=sandbox[\"probe\"],\n169:         state_path=str(sandbox[\"tmp\"] / \"state.json\"),\n170:         human_identity=\"audit\",\n171:         governance={"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 322,
+      "call": "KicadAdapter",
+      "keyword": "env_profile",
+      "expression": {
+        "kind": "constant",
+        "value": "internal_test"
+      },
+      "enclosing_function": "test_kicad_cli_child_environment_is_scrubbed",
+      "test_file": true,
+      "snippet": {
+        "start_line": 318,
+        "end_line": 326,
+        "text": "318: report.write_text(\"No violations\\\\n\", encoding=\"utf-8\")\n319: print(\"fake kicad cli completed\")\n320: \"\"\",\n321:     )\n322:     adapter = KicadAdapter(\n323:         executable=str(cli), workspace_root=str(sandbox[\"tmp\"]),\n324:         project_path=project.name, timeout_seconds=10, env_profile=\"internal_test\",\n325:     )\n326:     effect = {\"effect_id\": \"kicad-p0\", \"attempt_id\": \"kicad-p0:attempt:1\", \"operation\": \"erc_check\"}"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 371,
+      "call": "run_kit",
+      "keyword": "env_profile",
+      "expression": {
+        "kind": "constant",
+        "value": "internal_test"
+      },
+      "enclosing_function": "test_pcb_eda_kit_child_environment_is_scrubbed",
+      "test_file": true,
+      "snippet": {
+        "start_line": 367,
+        "end_line": 375,
+        "text": "367:     request = PcbEdaRequest(\n368:         task_id=\"pcb-p0-runtime\", input_dir=str(input_dir),\n369:         output_dir=str(output_dir), kit_root=str(kit), phase=\"SCHEMATIC\",\n370:     )\n371:     code, receipt = run_kit(request, timeout_seconds=10, env_profile=\"internal_test\")\n372:     assert code == 0\n373:     assert receipt[\"status\"] == \"PASS\"\n374:     _assert_no_secrets(_read_dump(sandbox), \"PCB-EDA kit runtime\")\n375: "
+      }
+    },
+    {
+      "path": "scripts/check_minimind_capability.py",
+      "line": 31,
+      "call": "child_process_environment",
+      "enclosing_function": "main",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 27,
+        "end_line": 35,
+        "text": "27:     args = ap.parse_args()\n28: \n29:     root = Path(args.root).resolve()\n30:     adapter = Path(args.adapter).resolve()\n31:     env = child_process_environment()\n32:     env[\"MINIMIND_ROOT\"] = str(root)\n33:     proc = subprocess.run(\n34:         [sys.executable, str(adapter)],\n35:         text=True,"
+      }
+    },
+    {
+      "path": "scripts/product_e2e_durable_crash_recovery.py",
+      "line": 123,
+      "call": "child_process_environment",
+      "enclosing_function": "main",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 119,
+        "end_line": 127,
+        "text": "119:         proc = subprocess.run(\n120:             [sys.executable, __file__, \"--child-root\", str(root), \"--marker\", str(marker)],\n121:             text=True,\n122:             capture_output=True,\n123:             env=child_process_environment(),\n124:         )\n125:         if proc.returncode != 42:\n126:             raise RuntimeError(f\"crash fixture did not die at the intended boundary: rc={proc.returncode}\")\n127: "
+      }
+    },
+    {
+      "path": "scripts/run_3_workload_conformance.py",
+      "line": 30,
+      "call": "child_process_environment",
+      "enclosing_function": "run_one",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 26,
+        "end_line": 34,
+        "text": "26:                \"--execution-id\", f\"conformance-{workload_id.replace('/', '-')}\",\n27:                \"--cwd\", str(root), \"--problem\", \"AIOS v1 three-workload conformance\",\n28:                \"--receipt-path\", str(receipt), \"--\", interpreter, adapter]\n29:     proc = subprocess.run(command, text=True, capture_output=True, check=False, timeout=900,\n30:                           env=child_process_environment())\n31:     if proc.returncode != 0:\n32:         raise RuntimeError(f\"{workload_id}: runner failed: {proc.stdout.strip()} {proc.stderr.strip()}\")\n33:     try:\n34:         receipt_obj = json.loads(proc.stdout)"
+      }
+    },
+    {
+      "path": "scripts/run_pcb_eda_schematic_durable.py",
+      "line": 52,
+      "call": "child_process_environment",
+      "enclosing_function": "workload_identity",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 48,
+        "end_line": 56,
+        "text": "48:     if not a.config.is_file():\n49:         raise FileNotFoundError(f\"EDA config not found: {a.config}\")\n50:     proc = subprocess.run(\n51:         [\"git\", \"-C\", str(a.kit_root), \"rev-parse\", \"--verify\", \"HEAD\"],\n52:         text=True, capture_output=True, check=False, env=child_process_environment(),\n53:     )\n54:     if proc.returncode != 0:\n55:         raise ValueError(\"cannot resolve exact Audit Kit checkout commit: \" + proc.stderr[-1000:])\n56:     kit_commit = proc.stdout.strip()"
+      }
+    },
+    {
+      "path": "scripts/run_pcb_eda_schematic_durable.py",
+      "line": 118,
+      "call": "child_process_environment",
+      "enclosing_function": "act",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 114,
+        "end_line": 122,
+        "text": "114:         proc = subprocess.run(\n115:             [sys.executable, str(self.a.kit_root / \"tools/altium-audit/e2e_phase.py\"),\n116:              \"--phase\", \"schematic\", \"--input\", str(self.a.input), \"--output\", str(output),\n117:              \"--config\", str(self.a.config)],\n118:             text=True, capture_output=True, check=False, env=child_process_environment(),\n119:         )\n120:         receipt_path = output / \"phase_receipt.json\"\n121:         if not receipt_path.is_file():\n122:             raise RuntimeError(\"schematic phase emitted no phase_receipt.json: \" + proc.stderr[-4000:])"
+      }
+    },
+    {
+      "path": "scripts/ci_repair_run_trusted_tests.py",
+      "line": 150,
+      "call": "child_process_environment",
+      "enclosing_function": "main",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 146,
+        "end_line": 154,
+        "text": "146:             # directory after ownership has been transferred to the sandbox UID.\n147:             os.chmod(tmp, 0o711)\n148:             subprocess.run([\"sudo\", \"-n\", \"chown\", \"-R\", \"65534:65534\", str(base_root), str(test_root),\n149:                             str(home), str(tmp)], check=True, capture_output=True, text=True,\n150:                             env=child_process_environment())\n151:         try:\n152:             base_env = _trusted_test_env(test_root=base_root, home=home, tmp=tmp,\n153:                                          run_id=run_id, repository=repository)\n154:             inv_run = tte.run_pytest_with_oracle("
+      }
+    },
+    {
+      "path": "scripts/ci_repair_run_trusted_tests.py",
+      "line": 176,
+      "call": "child_process_environment",
+      "enclosing_function": "main",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 172,
+        "end_line": 180,
+        "text": "172:                 owner = f\"{os.getuid()}:{os.getgid()}\"\n173:                 subprocess.run([\"sudo\", \"-n\", \"chown\", \"-R\", owner, str(base_root),\n174:                                 str(test_root), str(home), str(tmp)],\n175:                                check=True, capture_output=True, text=True,\n176:                                env=child_process_environment())\n177: \n178:     isolation = {\n179:         \"environment\": \"ALLOWLIST_ONLY\",\n180:         \"source_checkout_git_metadata\": \"NOT_EXPOSED\","
+      }
+    },
+    {
+      "path": "scripts/run_workload_adapter.py",
+      "line": 221,
+      "call": "child_process_environment",
+      "enclosing_function": "main",
+      "test_file": false,
+      "keywords": [],
+      "snippet": {
+        "start_line": 217,
+        "end_line": 225,
+        "text": "217:             )\n218:             print(canonical_json(saved))\n219:             return 0\n220: \n221:         env = child_process_environment()\n222:         env.update({\"AIOS_POLICY_DIGEST\": args.policy_digest, \"AIOS_CONTRACT_ID\": contract_identity(contract),\n223:                     \"AIOS_EXECUTION_ID\": args.execution_id, \"AIOS_CAPABILITY\": capability_ref,\n224:                     \"AIOS_PROBLEM\": args.problem})\n225:         existing_pythonpath = env.get(\"PYTHONPATH\")"
+      }
+    },
+    {
+      "path": "scripts/test_audit_gate.py",
+      "line": 41,
+      "call": "child_process_environment",
+      "enclosing_function": "git_files",
+      "test_file": true,
+      "keywords": [],
+      "snippet": {
+        "start_line": 37,
+        "end_line": 45,
+        "text": "37:     if base:\n38:         cmd = [\"git\", \"diff\", \"--name-only\", f\"{base}...HEAD\", \"--\", \"tests\"]\n39:     else:\n40:         cmd = [\"git\", \"diff\", \"--name-only\", \"HEAD^\", \"HEAD\", \"--\", \"tests\"]\n41:     out = subprocess.check_output(cmd, text=True, env=child_process_environment()).splitlines()\n42:     return [p for p in out if p.endswith(\".py\")]\n43: \n44: def markers(text: str) -> set[str]:\n45:     return {line.lstrip()[1:].split(\":\", 1)[0].strip() for line in text.splitlines()"
+      }
+    }
+  ],
+  "external_input_indicators": [
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "line": 197,
+      "targets": [
+        "self.env_profile"
+      ],
+      "value": "env_profile",
+      "enclosing_function": "__init__",
+      "test_file": false,
+      "snippet": {
+        "start_line": 193,
+        "end_line": 201,
+        "text": "193:         missing = [key for key in required if not self.governance.get(key)]\n194:         if missing:\n195:             raise ValueError(\"missing protected governance: \" + \",\".join(missing))\n196:         self.python = python\n197:         self.env_profile = env_profile\n198: \n199:     def request(self, command: str, **fields: object) -> dict[str, object]:\n200:         payload = {\"command\": command, **fields}\n201:         child_env = child_process_environment(profile=self.env_profile)"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 142,
+      "targets": [
+        "adapter"
+      ],
+      "value": "SubprocessAdapter(\n        name=\"probe\",\n        command=[sys.executable, sandbox[\"probe\"]],\n        timeout_seconds=30,\n        env_profile=\"internal_test\",\n    )",
+      "enclosing_function": "test_site1_subprocess_adapter",
+      "test_file": true,
+      "snippet": {
+        "start_line": 138,
+        "end_line": 146,
+        "text": "138: \n139: def test_site1_subprocess_adapter(sandbox):\n140:     from adapters.process import SubprocessAdapter\n141: \n142:     adapter = SubprocessAdapter(\n143:         name=\"probe\",\n144:         command=[sys.executable, sandbox[\"probe\"]],\n145:         timeout_seconds=30,\n146:         env_profile=\"internal_test\","
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 167,
+      "targets": [
+        "adapter"
+      ],
+      "value": "cls(\n        cli_path=sandbox[\"probe\"],\n        state_path=str(sandbox[\"tmp\"] / \"state.json\"),\n        human_identity=\"audit\",\n        governance={\n            \"policy\": \"p\", \"evidence_criteria\": \"e\", \"promotion_criteria\": \"pc\",\n            \"terminal_conditions\": \"t\", \"trust_roots\": \"r\",\n        },\n        env_profile=\"internal_test\",\n    )",
+      "enclosing_function": "test_site4_gateway_effect_adapter",
+      "test_file": true,
+      "snippet": {
+        "start_line": 163,
+        "end_line": 171,
+        "text": "163:     ]\n164:     assert candidates, \"gateway effect adapter class not found; re-check inventory\"\n165:     cls = candidates[0]\n166: \n167:     adapter = cls(\n168:         cli_path=sandbox[\"probe\"],\n169:         state_path=str(sandbox[\"tmp\"] / \"state.json\"),\n170:         human_identity=\"audit\",\n171:         governance={"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 322,
+      "targets": [
+        "adapter"
+      ],
+      "value": "KicadAdapter(\n        executable=str(cli), workspace_root=str(sandbox[\"tmp\"]),\n        project_path=project.name, timeout_seconds=10, env_profile=\"internal_test\",\n    )",
+      "enclosing_function": "test_kicad_cli_child_environment_is_scrubbed",
+      "test_file": true,
+      "snippet": {
+        "start_line": 318,
+        "end_line": 326,
+        "text": "318: report.write_text(\"No violations\\\\n\", encoding=\"utf-8\")\n319: print(\"fake kicad cli completed\")\n320: \"\"\",\n321:     )\n322:     adapter = KicadAdapter(\n323:         executable=str(cli), workspace_root=str(sandbox[\"tmp\"]),\n324:         project_path=project.name, timeout_seconds=10, env_profile=\"internal_test\",\n325:     )\n326:     effect = {\"effect_id\": \"kicad-p0\", \"attempt_id\": \"kicad-p0:attempt:1\", \"operation\": \"erc_check\"}"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 371,
+      "targets": [
+        ""
+      ],
+      "value": "run_kit(request, timeout_seconds=10, env_profile=\"internal_test\")",
+      "enclosing_function": "test_pcb_eda_kit_child_environment_is_scrubbed",
+      "test_file": true,
+      "snippet": {
+        "start_line": 367,
+        "end_line": 375,
+        "text": "367:     request = PcbEdaRequest(\n368:         task_id=\"pcb-p0-runtime\", input_dir=str(input_dir),\n369:         output_dir=str(output_dir), kit_root=str(kit), phase=\"SCHEMATIC\",\n370:     )\n371:     code, receipt = run_kit(request, timeout_seconds=10, env_profile=\"internal_test\")\n372:     assert code == 0\n373:     assert receipt[\"status\"] == \"PASS\"\n374:     _assert_no_secrets(_read_dump(sandbox), \"PCB-EDA kit runtime\")\n375: "
+      }
+    }
+  ],
+  "internal_test_literals": [
+    {
+      "path": "core/process_env.py",
+      "line": 77,
+      "enclosing_function": "child_process_environment",
+      "test_file": false,
+      "parent_expression": "{\"untrusted\", \"internal_test\"}",
+      "snippet": {
+        "start_line": 74,
+        "end_line": 80,
+        "text": "74:     \"\"\"\n75:     if env is not None and not isinstance(env, Mapping):\n76:         raise ValueError(\"env must be a mapping or None\")\n77:     if profile not in {\"untrusted\", \"internal_test\"}:\n78:         raise ValueError(f\"unknown child environment profile: {profile!r}\")\n79:     platform = os.name if platform_name is None else platform_name\n80:     if platform not in (\"nt\", \"posix\"):"
+      }
+    },
+    {
+      "path": "core/process_env.py",
+      "line": 84,
+      "enclosing_function": "child_process_environment",
+      "test_file": false,
+      "parent_expression": "profile == \"internal_test\"",
+      "snippet": {
+        "start_line": 81,
+        "end_line": 87,
+        "text": "81:         raise ValueError(f\"unsupported platform name: {platform!r}\")\n82: \n83:     allowed = set(_BASE_ALLOWLIST)\n84:     if profile == \"internal_test\":\n85:         # Non-sensitive test probe path; never enabled for ordinary workloads.\n86:         allowed.add(\"AIOS_TEST_ENV_DUMP\")\n87:     if platform == \"nt\":"
+      }
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 272,
+      "enclosing_function": "test_internal_test_profile_adds_only_the_non_sensitive_probe_path",
+      "test_file": true,
+      "parent_expression": "profile=\"internal_test\"",
+      "snippet": {
+        "start_line": 269,
+        "end_line": 275,
+        "text": "269:         \"PYTHONPATH\": \"/tmp/hijack\",\n270:     }\n271:     assert child_process_environment(source) == {\"PATH\": \"/usr/bin\"}\n272:     assert child_process_environment(source, profile=\"internal_test\") == {\n273:         \"PATH\": \"/usr/bin\",\n274:         \"AIOS_TEST_ENV_DUMP\": \"/tmp/env-dump.json\",\n275:     }"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 113,
+      "enclosing_function": "test_run_bounded_inherits_secrets",
+      "test_file": true,
+      "parent_expression": "env_profile=\"internal_test\"",
+      "snippet": {
+        "start_line": 110,
+        "end_line": 116,
+        "text": "110:         max_stdout_bytes=65536,\n111:         max_stderr_bytes=65536,\n112:         env=None,  # <-- current default path under audit\n113:         env_profile=\"internal_test\",\n114:     )\n115:     _assert_no_secrets(_read_dump(sandbox), \"root-cause run_bounded(env=None)\")\n116: "
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 134,
+      "enclosing_function": "test_run_bounded_scrubs_explicit_environment",
+      "test_file": true,
+      "parent_expression": "env_profile=\"internal_test\"",
+      "snippet": {
+        "start_line": 131,
+        "end_line": 137,
+        "text": "131:         max_stdout_bytes=65536,\n132:         max_stderr_bytes=65536,\n133:         env=explicit,\n134:         env_profile=\"internal_test\",\n135:     )\n136:     _assert_no_secrets(_read_dump(sandbox), \"run_bounded(explicit env)\")\n137: "
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 146,
+      "enclosing_function": "test_site1_subprocess_adapter",
+      "test_file": true,
+      "parent_expression": "env_profile=\"internal_test\"",
+      "snippet": {
+        "start_line": 143,
+        "end_line": 149,
+        "text": "143:         name=\"probe\",\n144:         command=[sys.executable, sandbox[\"probe\"]],\n145:         timeout_seconds=30,\n146:         env_profile=\"internal_test\",\n147:     )\n148:     contract = {\"task_id\": \"T-audit\", \"actor\": \"audit\"}\n149:     adapter.execute(contract=contract, effect={\"effect_id\": \"EF-audit\"}, attempt_id=\"a1\")"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 175,
+      "enclosing_function": "test_site4_gateway_effect_adapter",
+      "test_file": true,
+      "parent_expression": "env_profile=\"internal_test\"",
+      "snippet": {
+        "start_line": 172,
+        "end_line": 178,
+        "text": "172:             \"policy\": \"p\", \"evidence_criteria\": \"e\", \"promotion_criteria\": \"pc\",\n173:             \"terminal_conditions\": \"t\", \"trust_roots\": \"r\",\n174:         },\n175:         env_profile=\"internal_test\",\n176:     )\n177:     try:\n178:         adapter.request(\"ping\")"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 324,
+      "enclosing_function": "test_kicad_cli_child_environment_is_scrubbed",
+      "test_file": true,
+      "parent_expression": "env_profile=\"internal_test\"",
+      "snippet": {
+        "start_line": 321,
+        "end_line": 327,
+        "text": "321:     )\n322:     adapter = KicadAdapter(\n323:         executable=str(cli), workspace_root=str(sandbox[\"tmp\"]),\n324:         project_path=project.name, timeout_seconds=10, env_profile=\"internal_test\",\n325:     )\n326:     effect = {\"effect_id\": \"kicad-p0\", \"attempt_id\": \"kicad-p0:attempt:1\", \"operation\": \"erc_check\"}\n327:     receipt = adapter.execute(contract={}, effect=effect, attempt_id=effect[\"attempt_id\"])"
+      }
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 371,
+      "enclosing_function": "test_pcb_eda_kit_child_environment_is_scrubbed",
+      "test_file": true,
+      "parent_expression": "env_profile=\"internal_test\"",
+      "snippet": {
+        "start_line": 368,
+        "end_line": 374,
+        "text": "368:         task_id=\"pcb-p0-runtime\", input_dir=str(input_dir),\n369:         output_dir=str(output_dir), kit_root=str(kit), phase=\"SCHEMATIC\",\n370:     )\n371:     code, receipt = run_kit(request, timeout_seconds=10, env_profile=\"internal_test\")\n372:     assert code == 0\n373:     assert receipt[\"status\"] == \"PASS\"\n374:     _assert_no_secrets(_read_dump(sandbox), \"PCB-EDA kit runtime\")"
+      }
+    }
+  ],
+  "relevant_functions": [
+    {
+      "path": "adapters/bounded_process.py",
+      "name": "run_bounded",
+      "line": 415,
+      "end_line": 497,
+      "parameters": [
+        "command",
+        "input",
+        "timeout",
+        "max_stdout_bytes",
+        "max_stderr_bytes",
+        "cwd",
+        "env",
+        "env_profile",
+        "provider_signing_grant",
+        "cleanup_grace_seconds"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 413,
+        "end_line": 417,
+        "text": "413: \n414: \n415: def run_bounded(\n416:     command: Sequence[str],\n417:     *,"
+      }
+    },
+    {
+      "path": "adapters/process.py",
+      "name": "execute",
+      "line": 33,
+      "end_line": 90,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 31,
+        "end_line": 35,
+        "text": "31:     signing_key_grant: ProviderSigningKeyGrant | None = None\n32: \n33:     def execute(self, *, contract: dict, effect: dict, attempt_id: str) -> ProviderReceipt:\n34:         if not self.name.strip():\n35:             raise ValueError(\"provider name must be non-empty\")"
+      }
+    },
+    {
+      "path": "adapters/minimind/runner.py",
+      "name": "execute",
+      "line": 129,
+      "end_line": 200,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 127,
+        "end_line": 131,
+        "text": "127:         return child_process_environment(source, profile=\"untrusted\")\n128: \n129:     def execute(self, *, contract: dict, effect: dict, attempt_id: str) -> ProviderReceipt:\n130:         if not self.name.strip():\n131:             raise ValueError(\"provider name must be non-empty\")"
+      }
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "name": "_run_bound",
+      "line": 221,
+      "end_line": 276,
+      "parameters": [
+        "request",
+        "dir_fd",
+        "identity",
+        "kit_root",
+        "input_dir",
+        "output_dir",
+        "timeout_seconds",
+        "max_output_bytes",
+        "max_receipt_bytes",
+        "env_profile"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 219,
+        "end_line": 223,
+        "text": "219: \n220: \n221: def _run_bound(request, dir_fd, identity, kit_root, input_dir, output_dir,\n222:                timeout_seconds, max_output_bytes, max_receipt_bytes, env_profile=\"untrusted\"):\n223:     # Never accept a stale receipt from an earlier run as this run's result."
+      }
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "name": "execute",
+      "line": 95,
+      "end_line": 221,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 93,
+        "end_line": 97,
+        "text": "93:         raise PermissionError(f\"operation is not allowlisted: {operation}\")\n94: \n95:     def execute(self, *, contract: dict, effect: dict, attempt_id: str) -> ProviderReceipt:\n96:         effect_id = _required_text(effect.get(\"effect_id\"), \"effect.effect_id\")\n97:         _required_text(attempt_id, \"attempt_id\")"
+      }
+    },
+    {
+      "path": "research/absorption_pipeline.py",
+      "name": "build",
+      "line": 18,
+      "end_line": 26,
+      "parameters": [
+        "scan"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 16,
+        "end_line": 20,
+        "text": "16:  if \"execution\" in t or \"durable\" in t or \"retry\" in t:return \"durable_execution\"\n17:  return \"agent_harness\"\n18: def build(scan):\n19:  cs=[]\n20:  for r in scan.get(\"records\",[]):"
+      }
+    },
+    {
+      "path": "research/absorption_executor.py",
+      "name": "execute",
+      "line": 31,
+      "end_line": 47,
+      "parameters": [
+        "candidates",
+        "run_id"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 29,
+        "end_line": 33,
+        "text": "29:     signals=[s for s in (\"provenance\",\"evidence\",\"durable\",\"retry\",\"research\",\"memory\",\"harness\",\"governance\") if s in text]\n30:     return {\"adaptation\":\"AIOS_NATIVE_PROPOSAL_ONLY\",\"primitive\":candidate[\"primitive\"],\"signals\":signals[:8],\"target_surface\":\"new AIOS adapter/task only\",\"external_code_copy\":False,\"external_code_execution\":False,\"proposal\":\"derive an AIOS-native interface from independently verified behavior; do not import source code\",\"required_checks\":[\"source_evidence_digest\",\"AIOS_conformance\",\"independent_tests\",\"evidence_promotion_gate\"]}\n31: def execute(candidates,*,run_id):\n32:     if len(candidates) > MAX_CANDIDATES:\n33:         raise ValueError(f\"candidate set exceeds bounded executor capacity: {len(candidates)} > {MAX_CANDIDATES}\")"
+      }
+    },
+    {
+      "path": "core/process_env.py",
+      "name": "child_process_environment",
+      "line": 63,
+      "end_line": 106,
+      "parameters": [
+        "env",
+        "profile",
+        "platform_name"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 61,
+        "end_line": 65,
+        "text": "61: \n62: \n63: def child_process_environment(\n64:     env: Mapping[str, str] | None = None,\n65:     *,"
+      }
+    },
+    {
+      "path": "core/repository_patch_adapter.py",
+      "name": "execute",
+      "line": 70,
+      "end_line": 113,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 68,
+        "end_line": 72,
+        "text": "68:         self._plans[effect_id] = (proposed, base_sha or \"\", frozenset(allowed_dirty_paths))\n69: \n70:     def execute(self, *, contract: dict, effect: dict, attempt_id: str) -> ProviderReceipt:\n71:         effect_id = effect[\"effect_id\"]\n72:         plan = self._plans.get(effect_id)"
+      }
+    },
+    {
+      "path": "core/runtime.py",
+      "name": "execute",
+      "line": 268,
+      "end_line": 296,
+      "parameters": [
+        "aios_dir",
+        "contract_id",
+        "permit_id",
+        "logical_operation_id",
+        "actor",
+        "adapter",
+        "durable_runtime",
+        "provider_keyring",
+        "now"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 266,
+        "end_line": 270,
+        "text": "266: \n267: \n268: def execute(aios_dir, contract_id, permit_id, logical_operation_id, actor, adapter,\n269:             durable_runtime: DurableRuntime | None = None, *, provider_keyring=None, now=None):\n270:     \"\"\"Authorize/create/dispatch the first attempt, then delegate execution.\"\"\""
+      }
+    },
+    {
+      "path": "core/runtime.py",
+      "name": "execute",
+      "line": 39,
+      "end_line": 41,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 37,
+        "end_line": 41,
+        "text": "37:     name: str\n38: \n39:     def execute(self, *, contract: dict, effect: dict, attempt_id: str) -> ProviderReceipt:\n40:         \"\"\"Execute exactly one already-authorized provider operation.\"\"\"\n41:         ..."
+      }
+    },
+    {
+      "path": "tests/test_audit_f04_minimind_trust_boundary.py",
+      "name": "execute",
+      "line": 164,
+      "end_line": 168,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 162,
+        "end_line": 166,
+        "text": "162:     \"\"\"Parent holding the full HMAC provider keyring re-signs the child result.\"\"\"\n163: \n164:     def execute(self, *, contract, effect, attempt_id):\n165:         r = super().execute(contract=contract, effect=effect, attempt_id=attempt_id)\n166:         secret = json.loads(os.environ[PROVIDER_KEYRING_ENV])[\"minimind\"][\"secret\"]"
+      }
+    },
+    {
+      "path": "tests/test_audit_f04_minimind_trust_boundary.py",
+      "name": "execute",
+      "line": 180,
+      "end_line": 187,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 178,
+        "end_line": 182,
+        "text": "178:     \"\"\"Parent knows only the registered public key / key id and fabricates a signature.\"\"\"\n179: \n180:     def execute(self, *, contract, effect, attempt_id):\n181:         r = super().execute(contract=contract, effect=effect, attempt_id=attempt_id)\n182:         pub = ed25519_public_hex()"
+      }
+    },
+    {
+      "path": "tests/test_audit_f04_minimind_trust_boundary.py",
+      "name": "execute",
+      "line": 208,
+      "end_line": 212,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 206,
+        "end_line": 210,
+        "text": "206: \n207: class _TamperingParent(MiniMindAdapter):\n208:     def execute(self, *, contract, effect, attempt_id):\n209:         r = super().execute(contract=contract, effect=effect, attempt_id=attempt_id)\n210:         obs = json.loads(json.dumps(r.observation))"
+      }
+    },
+    {
+      "path": "tests/test_audit_f04_minimind_trust_boundary.py",
+      "name": "execute",
+      "line": 221,
+      "end_line": 223,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 219,
+        "end_line": 223,
+        "text": "219: \n220: class _OutcomeFlipParent(MiniMindAdapter):\n221:     def execute(self, *, contract, effect, attempt_id):\n222:         r = super().execute(contract=contract, effect=effect, attempt_id=attempt_id)\n223:         return replace(r, outcome=\"OBSERVED_SUCCESS\")"
+      }
+    },
+    {
+      "path": "tests/test_m6_durable_runtime_bridge.py",
+      "name": "execute",
+      "line": 40,
+      "end_line": 42,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 38,
+        "end_line": 42,
+        "text": "38:     name = \"fake-provider\"\n39: \n40:     def execute(self, *, contract, effect, attempt_id):\n41:         return signed(ProviderReceipt(self.name, effect[\"effect_id\"], attempt_id,\n42:                                \"provider-op\", \"OBSERVED_SUCCESS\", {\"status\": \"ok\"}), effect)"
+      }
+    },
+    {
+      "path": "tests/test_m6_durable_runtime_bridge.py",
+      "name": "execute",
+      "line": 90,
+      "end_line": 92,
+      "parameters": [
+        "self"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 88,
+        "end_line": 92,
+        "text": "88:     class CountingAdapter(GoodAdapter):\n89:         calls = 0\n90:         def execute(self, **kwargs):\n91:             self.calls += 1\n92:             return super().execute(**kwargs)"
+      }
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "name": "execute",
+      "line": 146,
+      "end_line": 148,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 144,
+        "end_line": 148,
+        "text": "144:         calls = 0\n145: \n146:         def execute(self, *, contract, effect, attempt_id):\n147:             self.calls += 1\n148:             raise TimeoutError(\"simulated CLI timeout\")"
+      }
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "name": "execute",
+      "line": 211,
+      "end_line": 216,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 209,
+        "end_line": 213,
+        "text": "209:     name = \"fake-provider\"\n210: \n211:     def execute(self, *, contract, effect, attempt_id):\n212:         old = EvidenceRecord(evidence_id=\"EV-old\", level=\"VERIFIED_DIGITAL\", source_ref=\"old\",\n213:                              claim=\"old run\", run_id=\"old-run\", provider=self.name).as_record()"
+      }
+    },
+    {
+      "path": "tests/test_v1_workload_orchestration.py",
+      "name": "execute",
+      "line": 26,
+      "end_line": 35,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 24,
+        "end_line": 28,
+        "text": "24:         self.calls = 0\n25: \n26:     def execute(self, *, contract, effect, attempt_id):\n27:         self.calls += 1\n28:         return signed(ProviderReceipt("
+      }
+    },
+    {
+      "path": "tests/test_m6_runtime.py",
+      "name": "execute",
+      "line": 40,
+      "end_line": 43,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 38,
+        "end_line": 42,
+        "text": "38:     name = \"fake-provider\"\n39: \n40:     def execute(self, *, contract, effect, attempt_id):\n41:         return signed(ProviderReceipt(provider=self.name, effect_id=effect[\"effect_id\"], attempt_id=attempt_id,\n42:                                provider_operation_id=\"provider-op-1\", outcome=\"OBSERVED_SUCCESS\","
+      }
+    },
+    {
+      "path": "tests/test_m6_runtime.py",
+      "name": "execute",
+      "line": 49,
+      "end_line": 50,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 47,
+        "end_line": 51,
+        "text": "47:     name = \"fake-provider\"\n48: \n49:     def execute(self, *, contract, effect, attempt_id):\n50:         raise TimeoutError(\"provider timed out\")\n51: "
+      }
+    },
+    {
+      "path": "tests/test_m6_runtime.py",
+      "name": "execute",
+      "line": 84,
+      "end_line": 85,
+      "parameters": [
+        "self"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 82,
+        "end_line": 86,
+        "text": "82:     class Unauthorized:\n83:         name = \"not-authorized\"\n84:         def execute(self, **kwargs):\n85:             pytest.fail(\"provider must not be called\")\n86: "
+      }
+    },
+    {
+      "path": "tests/test_m6_runtime.py",
+      "name": "execute",
+      "line": 97,
+      "end_line": 100,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 95,
+        "end_line": 99,
+        "text": "95:     class BadReceipt:\n96:         name = \"fake-provider\"\n97:         def execute(self, *, contract, effect, attempt_id):\n98:             return signed(ProviderReceipt(provider=self.name, effect_id=effect[\"effect_id\"] + \"-wrong\",\n99:                                    attempt_id=attempt_id, provider_operation_id=\"provider-op-2\","
+      }
+    },
+    {
+      "path": "tests/test_m6_runtime.py",
+      "name": "execute",
+      "line": 132,
+      "end_line": 134,
+      "parameters": [
+        "self"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 130,
+        "end_line": 134,
+        "text": "130:     class CountingAdapter(GoodAdapter):\n131:         calls = 0\n132:         def execute(self, **kwargs):\n133:             self.calls += 1\n134:             return super().execute(**kwargs)"
+      }
+    },
+    {
+      "path": "tests/test_runtime_resume_reconciliation.py",
+      "name": "execute",
+      "line": 28,
+      "end_line": 30,
+      "parameters": [
+        "self"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 26,
+        "end_line": 30,
+        "text": "26:         self.reconcile_calls = 0\n27: \n28:     def execute(self, **kwargs):\n29:         self.execute_calls += 1\n30:         raise AssertionError(\"resume must never replay execute\")"
+      }
+    },
+    {
+      "path": "tests/test_runtime_resume_reconciliation.py",
+      "name": "execute",
+      "line": 61,
+      "end_line": 63,
+      "parameters": [
+        "self"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 59,
+        "end_line": 63,
+        "text": "59:         execute_calls = 0\n60: \n61:         def execute(self, **kwargs):\n62:             self.execute_calls += 1\n63:             raise AssertionError(\"must not execute\")"
+      }
+    },
+    {
+      "path": "tests/test_runtime_resume_reconciliation.py",
+      "name": "execute",
+      "line": 81,
+      "end_line": 83,
+      "parameters": [
+        "self"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 79,
+        "end_line": 83,
+        "text": "79:         execute_calls = 0\n80: \n81:         def execute(self, **kwargs):\n82:             self.execute_calls += 1\n83:             raise AssertionError(\"must not execute\")"
+      }
+    },
+    {
+      "path": "tests/test_audit_f03_f04_closure.py",
+      "name": "execute",
+      "line": 287,
+      "end_line": 289,
+      "parameters": [
+        "self"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 285,
+        "end_line": 289,
+        "text": "285:         calls = 0\n286: \n287:         def execute(self, **_):\n288:             Adapter.calls += 1\n289:             raise AssertionError(\"must not execute\")"
+      }
+    },
+    {
+      "path": "tests/test_audit_f04_provider_receipt.py",
+      "name": "execute",
+      "line": 245,
+      "end_line": 246,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 243,
+        "end_line": 247,
+        "text": "243:     name = \"fake-provider\"\n244: \n245:     def execute(self, *, contract, effect, attempt_id):\n246:         return ProviderReceipt(self.name, effect[\"effect_id\"], attempt_id, \"op\", \"OBSERVED_SUCCESS\", {\"status\": \"ok\"})\n247: "
+      }
+    },
+    {
+      "path": "tests/test_audit_f04_provider_receipt.py",
+      "name": "execute",
+      "line": 250,
+      "end_line": 254,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 248,
+        "end_line": 252,
+        "text": "248: \n249: class _ForgingAdapter(_UnsignedAdapter):\n250:     def execute(self, *, contract, effect, attempt_id):\n251:         receipt = super().execute(contract=contract, effect=effect, attempt_id=attempt_id)\n252:         from tests.provider_keys import signer"
+      }
+    },
+    {
+      "path": "tests/test_audit_f04_provider_receipt.py",
+      "name": "execute",
+      "line": 270,
+      "end_line": 271,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": true,
+      "snippet": {
+        "start_line": 268,
+        "end_line": 272,
+        "text": "268: \n269:     class Signed(_UnsignedAdapter):\n270:         def execute(self, *, contract, effect, attempt_id):\n271:             return signed(super().execute(contract=contract, effect=effect, attempt_id=attempt_id), effect)\n272: "
+      }
+    },
+    {
+      "path": "scripts/product_e2e_durable_crash_recovery.py",
+      "name": "execute",
+      "line": 100,
+      "end_line": 108,
+      "parameters": [
+        "self",
+        "contract",
+        "effect",
+        "attempt_id"
+      ],
+      "test_file": false,
+      "snippet": {
+        "start_line": 98,
+        "end_line": 102,
+        "text": "98:     name = PROVIDER\n99: \n100:     def execute(self, *, contract, effect, attempt_id):\n101:         return authenticate_receipt(ProviderReceipt(\n102:             self.name,"
+      }
+    }
+  ],
+  "limits": [
+    "Static AST tracing is not complete interprocedural data-flow analysis.",
+    "Aliases, reflection, dynamic imports and generated code may evade discovery.",
+    "A source reference to request/config is a review signal, not proof of exploitability.",
+    "No runtime workload or adversarial test was executed."
+  ],
+  "actual_sha": "ec87dac67c4af72766d360e57f1565a774a0bd35",
+  "git_status": "",
+  "commit_integrity": true,
+  "working_tree_clean": true,
+  "result": "REVIEW_EXTERNAL_INPUT_FLOW",
+  "finished": "2026-12-15T06:48:31.344652+00:00",
+  "report_sha256": "2a7cca156a365c48b7d7007a2d6b845c48157425f43eaa567fc6d7d0accd7f0e"
+}
