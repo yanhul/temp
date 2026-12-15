@@ -1,0 +1,32 @@
+# AIOS PR #199 — F5 v5 Remediation Manifest
+# Generated: 2026-12-14T22:37:30-08:00
+# Baseline: ec87dac67c4af72766d360e57f1565a774a0bd35
+# Prior v3 Patch SHA-256: b520eb551bff5d4ca9b3d838e1bd0f6b661bf1f65c012847d00f5b37f0932aa8
+# Input v4 Review Bundle SHA-256: 73123810ccdf350dc8e441efb617f057972ce0b25c9edfb5998fad5481648a63
+# Verdict: BLOCKED (pending independent review and real cross-platform CI evidence)
+
+## 1. Deliverables & SHA-256 Checksums
+- pr199-f5-git-add-paths-v5.patch : 789862199d25eb2a2c15003c1b683ab810d4716d0b9bade273ef3ead4cd72014
+- test_f5_v5_staging_integrity.py : 99651873bfe7f70f3d1ea3d647eeea077e18429a729d100236a697d426e277e1
+- adapted_v4_attack_harness.py    : c675ecb6294d76fd123643ee3fd523b169bc42a3d4621f87ebf3233c139f8daa
+- self_test_v5.log                : 6d07359b1b1a8b99f8594323b2c1ad07918aa1e44c8a97240b9529c4adbc043a
+- adapted_v4_on_v5.log            : bd88459233a1882ceee466b350a786a4929d5d9aef39ca2683760f82bffdc0e1
+
+## 2. Executed Tests (Local Linux Sandbox)
+- Environment: Linux x86_64, Python 3.11.2, git 2.39.5 (note: tests set git_safe._VERSION_CACHE[:] = [(2, 41)] in setUp() because local git is 2.39.5 < _MIN_GIT (2, 41)).
+- test_f5_v5_staging_integrity.py: 14 passed, 0 failed, 0 skipped (0.469s).
+- adapted_v4_attack_harness.py   : 12 passed, 0 failed, 0 skipped (0.407s).
+- Baseline v4 adversarial suite (f5-v4-review-tests.zip) on v4 before remediation: 1 passed, 11 failed (reproduced v4 defects).
+
+## 3. Tests NOT RUN
+- Upstream pytest suites (tests/test_b09_f5_git_add_paths.py, tests/test_b09_remediation_f1_f3_f5.py): NOT RUN (pytest is not installed in the sandbox VM, and upstream tests asserting run_git(("add", ...)) / run_git(("commit", ...)) require updates because F5 v5 prohibits direct add/commit).
+- Windows runtime & CI tests: NOT RUN.
+- macOS runtime & CI tests: NOT RUN.
+- Real GitHub Actions workflow execution: NOT RUN.
+- Real git >= 2.41 binary execution (including GIT_ATTR_SOURCE runtime behavior on >= 2.41): NOT RUN locally (stubbed via _VERSION_CACHE).
+
+## 4. Residual Risks
+1. Local sandbox runs git 2.39.5, which is below _MIN_GIT = (2, 41); the check-attr feature probe and GIT_ATTR_SOURCE behavior on git >= 2.41 remain unverified against a live >= 2.41 binary.
+2. Upstream callers and tests expecting run_git(("add", ...)), run_git(("commit", ...)), or push_to_github() will now raise GitPolicyError unless migrated to stage_approved(), commit_verified_tree(), and push_verified_commit().
+3. Windows and macOS filesystem/Git behaviors (path separators, case sensitivity, Unicode normalization, symlink/junction handling) have not been executed.
+4. No independent third-party adversarial review has yet been run on v5.

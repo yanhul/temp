@@ -1,0 +1,19 @@
+test_01_approved_bytes_ignore_worktree_tampering_and_modes (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_01_approved_bytes_ignore_worktree_tampering_and_modes) ... ok
+test_02_worktree_fifo_dir_hardlink_gitlink_never_read_and_unapproved_modes_rejected (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_02_worktree_fifo_dir_hardlink_gitlink_never_read_and_unapproved_modes_rejected) ... ok
+test_03_preexisting_unapproved_index_entries_are_never_inherited (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_03_preexisting_unapproved_index_entries_are_never_inherited) ... ok
+test_04_preplanted_corrupt_git_object_is_detected_by_readback (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_04_preplanted_corrupt_git_object_is_detected_by_readback) ... ok
+test_05_binding_single_use_missing_and_tampered_rejected (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_05_binding_single_use_missing_and_tampered_rejected) ... ok
+test_06_head_switch_to_branch_sharing_same_oid_refuses_victim_advance (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_06_head_switch_to_branch_sharing_same_oid_refuses_victim_advance) ... ok
+test_07_concurrent_ref_update_fails_cas (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_07_concurrent_ref_update_fails_cas) ... ok
+test_08_index_lock_and_permissions_untouched (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_08_index_lock_and_permissions_untouched) ... ok
+test_09_empty_proposal_and_empty_commit_prevented (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_09_empty_proposal_and_empty_commit_prevented) ... ok
+test_10_deletion_and_unchanged_entries_verified (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_10_deletion_and_unchanged_entries_verified) ... ok
+test_11_direct_add_commit_and_unverified_push_refused (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_11_direct_add_commit_and_unverified_push_refused) ... ok
+test_12_push_verified_commit_rejects_tampered_result_and_binds_oid (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_12_push_verified_commit_rejects_tampered_result_and_binds_oid) ... ok
+test_13_timeout_enforced_across_add_commit_push (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_13_timeout_enforced_across_add_commit_push) ... ok
+test_14_info_attributes_toctou_deterministic_and_repeated_20x (test_f5_v5_staging_integrity.TestF5V5StagingIntegrity.test_14_info_attributes_toctou_deterministic_and_repeated_20x) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.469s
+
+OK

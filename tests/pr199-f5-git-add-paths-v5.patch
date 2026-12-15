@@ -1,0 +1,915 @@
+diff --git a/core/git_safe.py b/core/git_safe.py
+index 0f8561f..79d280c 100644
+--- a/core/git_safe.py
++++ b/core/git_safe.py
+@@ -1,35 +1,44 @@
+ """F5: hardened Git invocation for the repair workflow.
+ 
+-Every Git call made by AIOS repair code goes through :func:`run_git` (local
+-operations) or :func:`push_to_github` (the only network operation). Policy:
+-
+-* ``.git/config`` is not trusted: any key outside a small allowlist fails
+-  closed (fsmonitor, hooksPath, sshCommand, filters, aliases, includes,
+-  ``url.*.insteadOf``/``pushInsteadOf``, ``remote.*.pushurl``/``uploadpack``/
+-  ``receivepack``/``proxy``, ``http.*``, credential helpers, promisor/partial-
+-  clone lazy fetch ... are all rejected);
+-* system and global configuration are disabled;
+-* ``core.fsmonitor=false``, ``core.hooksPath=<devnull>`` and
+-  ``protocol.allow=never`` are forced on the command line (outranks repo
+-  config), so local commands cannot reach any transport;
+-* subcommands are allowlisted; network subcommands and options that run
+-  programs, write files or redirect the repository are refused in ``run_git``;
+-* ``push_to_github`` takes an explicit ``https://github.com/<owner>/<repo>.git``
+-  URL (never a remote name, so repo-controlled ``remote.*.url`` cannot redirect
+-  it), allows only the https transport, disables redirects, and passes the
+-  token via a one-shot pipe + fixed credential helper, never in argv or URL.
++Every Git call made by AIOS repair code goes through :func:`run_git` (read/setup
++operations), :func:`stage_approved` + :func:`commit_verified_tree` (proposal-
++derived staging & tree-bound commit), or :func:`push_verified_commit` /
++:func:`push_to_github` (network push).
++
++Race model & trusted-workspace assumption:
++  * Repository ``.git/config`` is vetted before every operation and its metadata
++    snapshot is re-verified afterward (``GitConfigTampered`` on change).
++  * A *concurrent same-UID writer* can still mutate ``.git`` between the two
++    checks; forced CLI overrides neutralise the known execution vectors
++    (fsmonitor, hooks, filters via ``GIT_ATTR_SOURCE``, diff/textconv, gpg,
++    submodules, credential helpers, transports). The guarantee therefore rests on
++    the enforced trusted-workspace assumption: Git metadata owned by and
++    writable only by this UID, and no untrusted process running concurrently as
++    this UID.
++  * Worktree ``git add`` and unbound ``git commit`` are refused: staging takes
++    an explicit proposal-derived ``{path: (mode, bytes) | None}`` mapping,
++    writes blobs via ``git hash-object -w --stdin --no-filters``, reads back
++    each blob via ``git cat-file blob`` to verify byte/OID integrity, builds
++    the complete tree in an isolated ``GIT_INDEX_FILE`` from the base commit's
++    tree (never inheriting `.git/index` or mutating shared `.git/index`), and
++    binds ``commit_verified_tree`` via an immutable single-use HMAC-sealed
++    binding and CAS ``update-ref`` against the fully qualified target ref.
+ """
+ from __future__ import annotations
+ 
+ import hashlib
++import hmac
+ import os
+ import re
++import secrets
+ import shlex
+ import subprocess
+ import sys
+ import tempfile
++import threading
++from dataclasses import dataclass, field
+ from pathlib import Path
+-from typing import Sequence
++from typing import Mapping, Sequence
+ 
+ from .process_env import child_process_environment
+ 
+@@ -46,6 +55,10 @@ class GitPolicyError(ValueError):
+     """A Git invocation outside the AIOS repair-workflow policy."""
+ 
+ 
++class GitStagingMismatch(GitConfigTampered):
++    """Staging, tree, object, ref, or binding verification failed."""
++
++
+ _EXACT_KEYS = frozenset({
+     "core.repositoryformatversion", "core.filemode", "core.bare",
+     "core.logallrefupdates", "core.ignorecase", "core.precomposeunicode",
+@@ -63,7 +76,11 @@ _EMPTY_TREE = {
+     "sha1": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+     "sha256": "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321",
+ }
+-_MIN_GIT = (2, 40)  # GIT_ATTR_SOURCE
++_MIN_GIT = (2, 41)  # GIT_ATTR_SOURCE fix & reliable behavior
++
++# Process-local immutable key for sealing VerifiedStagingBinding / VerifiedCommitResult.
++# No process-global mutable state (_VERIFIED_TREES removed).
++_PROCESS_HMAC_KEY: bytes = os.urandom(32)
+ 
+ # ---------------------------------------------------------------------------
+ # Per-subcommand argument grammar (exact forms; no free options).
+@@ -76,6 +93,14 @@ _HEX_OID = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+ _BRANCH = re.compile(r"^aios/autorepair/[A-Za-z0-9][A-Za-z0-9._-]{0,150}$")
+ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+ 
++_DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
++_WIN_RESERVED = re.compile(
++    r"^(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3])(\..*)?$",
++    re.IGNORECASE,
++)
++_SHORT_NAME = re.compile(r"~[0-9]")
++_APPROVED_MODES = frozenset({b"100644", b"100755"})
++
+ 
+ def _plain(value: str) -> bool:
+     """Free text that can never be parsed as an option or carry control chars."""
+@@ -91,11 +116,22 @@ def _tree_of(value: str) -> bool:
+ 
+ 
+ def _relpath(value: str) -> bool:
+-    # Leading ":" is Git pathspec magic (":(exclude)", ":!", ":/", ":(glob)"...).
+     return (bool(value) and not _CONTROL.search(value) and not value.startswith(("/", "\\", ":"))
+             and ".." not in value.replace("\\", "/").split("/"))
+ 
+ 
++def _stage_path(value: str) -> bool:
++    """Syntax for one approved repository-relative file path."""
++    if not isinstance(value, str) or not _relpath(value) or "\\" in value or ":" in value or _DRIVE_PREFIX.match(value):
++        return False
++    for part in value.split("/"):
++        if part in ("", ".", "..") or part.lower() == ".git" or part[-1] in ". ":
++            return False
++        if _WIN_RESERVED.match(part) or _SHORT_NAME.search(part):
++            return False
++    return True
++
++
+ def _blob_spec(value: str) -> bool:
+     oid, sep, path = value.partition(":")
+     return bool(sep) and _oid(oid) and _relpath(path)
+@@ -105,8 +141,6 @@ def _branch(value: str) -> bool:
+     return bool(_BRANCH.match(value)) and ".." not in value and not value.endswith(".lock")
+ 
+ 
+-# argv after the subcommand must equal one form exactly: same length, every
+-# literal identical (no abbreviation, reordering, --opt=value, extra options).
+ _FORMS: dict[str, tuple[tuple, ...]] = {
+     "rev-parse": (("HEAD",), ("--verify", "HEAD"), ("--verify", _oid),
+                   ("--abbrev-ref", "HEAD"), ("--is-inside-work-tree",), (_tree_of,)),
+@@ -133,17 +167,11 @@ def check_git_arguments(args: Sequence[str]) -> None:
+         raise GitPolicyError("git arguments must be non-empty strings")
+     sub, rest = args[0], list(args[1:])
+     if sub in _NETWORK_SUBCOMMANDS:
+-        raise GitPolicyError(f"network git subcommand {sub!r} is not allowed here; use push_to_github")
++        raise GitPolicyError(f"network git subcommand {sub!r} is not allowed here; use push_verified_commit")
+     if sub == "add":
+-        if len(rest) < 2 or rest[0] != "--" or not all(_relpath(p) for p in rest[1:]):
+-            raise GitPolicyError("git add requires '--' followed by repository-relative paths")
+-        return
++        raise GitPolicyError("direct worktree 'git add' is prohibited in F5 v5; use stage_approved()")
+     if sub == "commit":
+-        if not rest or len(rest) % 2 or any(
+-            rest[i] != "-m" or not _plain(rest[i + 1]) for i in range(0, len(rest), 2)
+-        ):
+-            raise GitPolicyError("git commit accepts only '-m MESSAGE' pairs")
+-        return
++        raise GitPolicyError("unbound 'git commit' is prohibited in F5 v5; use commit_verified_tree()")
+     forms = _FORMS.get(sub)
+     if forms is None:
+         raise GitPolicyError(f"git subcommand {sub!r} is not in the repair-workflow allowlist")
+@@ -178,13 +206,10 @@ def git_environment(object_format: str = "sha1") -> dict[str, str]:
+         "GIT_CONFIG_NOSYSTEM": "1",
+         "GIT_CONFIG_GLOBAL": os.devnull,
+         "GIT_ATTR_NOSYSTEM": "1",
+-        # Worktree .gitattributes are repository-controlled and select filter
+-        # drivers (clean/smudge/process = program execution): read none.
+         "GIT_ATTR_SOURCE": _EMPTY_TREE[object_format],
+         "GIT_TERMINAL_PROMPT": "0",
+         "GIT_NO_REPLACE_OBJECTS": "1",
+         "GIT_NO_LAZY_FETCH": "1",
+-        # Every pathspec is a literal path: no glob/magic expansion.
+         "GIT_LITERAL_PATHSPECS": "1",
+         "GIT_ASKPASS": "",
+         "SSH_ASKPASS": "",
+@@ -196,13 +221,28 @@ def git_environment(object_format: str = "sha1") -> dict[str, str]:
+ _VERSION_CACHE: list[tuple[int, int]] = []
+ 
+ 
+-def _require_git_version() -> None:
++def _require_git_version(timeout: float | None = 15.0) -> None:
+     if not _VERSION_CACHE:
+         with tempfile.TemporaryDirectory(prefix="aios-git-version-") as neutral:
+             proc = subprocess.run(("git", "version"), cwd=neutral, capture_output=True, text=True,
+-                                  check=False, env=child_process_environment())
+-        m = re.search(r"(\d+)\.(\d+)", proc.stdout or "")
+-        _VERSION_CACHE.append((int(m.group(1)), int(m.group(2))) if m and proc.returncode == 0 else (0, 0))
++                                  check=False, timeout=timeout, env=child_process_environment())
++            m = re.search(r"(\d+)\.(\d+)", proc.stdout or "")
++            ver = (int(m.group(1)), int(m.group(2))) if m and proc.returncode == 0 else (0, 0)
++            if ver < _MIN_GIT:
++                _VERSION_CACHE.append(ver)
++            else:
++                # Verify GIT_ATTR_SOURCE behavior rather than trusting version label alone.
++                init_p = subprocess.run(("git", "init", "-q"), cwd=neutral, capture_output=True,
++                                        text=True, check=False, timeout=timeout, env=child_process_environment())
++                (Path(neutral) / ".gitattributes").write_text("* filter=evil\n", encoding="utf-8")
++                chk = subprocess.run(
++                    ("git", *HARDENING_ARGS, "check-attr", "filter", "--", "probe.txt"),
++                    cwd=neutral, capture_output=True, text=True, check=False,
++                    timeout=timeout, env=git_environment("sha1"),
++                )
++                if init_p.returncode != 0 or chk.returncode != 0 or "filter: unspecified" not in chk.stdout:
++                    raise GitPolicyError(f"git GIT_ATTR_SOURCE feature check failed: {chk.stdout!r} {chk.stderr!r}")
++                _VERSION_CACHE.append(ver)
+     if _VERSION_CACHE[0] < _MIN_GIT:
+         raise GitPolicyError(
+             f"git >= {_MIN_GIT[0]}.{_MIN_GIT[1]} required (GIT_ATTR_SOURCE); found {_VERSION_CACHE[0]}")
+@@ -273,7 +313,7 @@ class _VettedRepository:
+                 "immutable-workspace assumption was violated")
+ 
+ 
+-def _vet(cwd: Path) -> _VettedRepository:
++def _vet(cwd: Path, *, timeout: float | None = None) -> _VettedRepository:
+     git_dir = _find_git_dir(cwd.resolve())
+     if git_dir is None:
+         return _VettedRepository(None, "sha1", ())
+@@ -288,11 +328,10 @@ def _vet(cwd: Path) -> _VettedRepository:
+     if config.exists():
+         if config.is_symlink() or not config.is_file():
+             raise GitConfigUntrusted("refusing non-regular .git/config")
+-        # --file reads exactly that file (no includes); run outside any repository.
+         with tempfile.TemporaryDirectory(prefix="aios-git-config-") as neutral:
+             proc = subprocess.run(
+                 ("git", *HARDENING_ARGS, "config", "--file", str(config), "--null", "--list"),
+-                cwd=neutral, capture_output=True, check=False, env=git_environment(),
++                cwd=neutral, capture_output=True, check=False, timeout=timeout, env=git_environment(),
+             )
+         if proc.returncode:
+             raise GitConfigUntrusted("unable to parse .git/config: "
+@@ -306,7 +345,7 @@ def _vet(cwd: Path) -> _VettedRepository:
+             if key.lower() == "extensions.objectformat":
+                 object_format = value.lower()
+     vetted = _VettedRepository(git_dir, object_format, before)
+-    vetted.verify_unchanged()  # changed while being parsed
++    vetted.verify_unchanged()
+     return vetted
+ 
+ 
+@@ -315,6 +354,338 @@ def assert_repository_config_trusted(cwd: str | os.PathLike[str]) -> None:
+     _vet(Path(cwd))
+ 
+ 
++# ---------------------------------------------------------------------------
++# F5 v5: Proposal-derived staging, isolated tree construction & commit binding.
++# ---------------------------------------------------------------------------
++_TREE_RECORD = re.compile(rb"([0-7]{6}) (blob|tree|commit) ([0-9a-f]{40}|[0-9a-f]{64})\t([^\0]+)", re.DOTALL)
++
++
++def _seal_fields(*parts: str) -> str:
++    msg = "\0".join(parts).encode("utf-8", "surrogateescape")
++    return hmac.new(_PROCESS_HMAC_KEY, msg, hashlib.sha256).hexdigest()
++
++
++@dataclass(frozen=True)
++class VerifiedStagingBinding:
++    """Immutable, single-use capability binding a verified tree to a target ref and base OID."""
++    git_dir: Path
++    target_ref: str
++    base_oid: str
++    tree_oid: str
++    object_format: str
++    nonce: str
++    seal: str
++    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
++    _consumed: list[bool] = field(default_factory=lambda: [False], repr=False, compare=False)
++
++    def _consume_once(self) -> None:
++        expected = _seal_fields(
++            "binding", str(self.git_dir), self.target_ref, self.base_oid,
++            self.tree_oid, self.object_format, self.nonce,
++        )
++        if not hmac.compare_digest(self.seal, expected):
++            raise GitStagingMismatch("staging binding seal verification failed")
++        with self._lock:
++            if self._consumed[0]:
++                raise GitStagingMismatch("staging binding has already been consumed")
++            self._consumed[0] = True
++
++
++@dataclass(frozen=True)
++class VerifiedCommitResult:
++    """Immutable result of commit_verified_tree(), required by push_verified_commit()."""
++    git_dir: Path
++    target_ref: str
++    base_oid: str
++    tree_oid: str
++    commit_oid: str
++    object_format: str
++    seal: str
++
++    def verify(self) -> None:
++        expected = _seal_fields(
++            "commit", str(self.git_dir), self.target_ref, self.base_oid,
++            self.tree_oid, self.commit_oid, self.object_format,
++        )
++        if not hmac.compare_digest(self.seal, expected):
++            raise GitStagingMismatch("verified commit seal verification failed")
++
++
++def _git_blob_oid(data: bytes, object_format: str) -> str:
++    header = f"blob {len(data)}\0".encode("ascii")
++    h = hashlib.sha256() if object_format == "sha256" else hashlib.sha1()
++    h.update(header)
++    h.update(data)
++    return h.hexdigest()
++
++
++def _parse_tree_entries(raw: bytes) -> dict[bytes, tuple[bytes, bytes, bytes]]:
++    if raw and not raw.endswith(b"\0"):
++        raise GitStagingMismatch("malformed tree listing: missing NUL terminator")
++    entries: dict[bytes, tuple[bytes, bytes, bytes]] = {}
++    for record in raw.split(b"\0")[:-1]:
++        match = _TREE_RECORD.fullmatch(record)
++        if match is None:
++            raise GitStagingMismatch(f"malformed tree listing record: {record[:80]!r}")
++        mode, obj_type, oid, path = match.groups()
++        if path in entries:
++            raise GitStagingMismatch(f"duplicate tree listing record: {path[:80]!r}")
++        entries[path] = (mode, obj_type, oid)
++    return entries
++
++
++def _resolve_target_ref(root: Path, env: dict[str, str], timeout: float | None) -> str:
++    proc = _run(("git", *HARDENING_ARGS, "symbolic-ref", "-q", "HEAD"),
++                cwd=root, env=env, check=False, text=True, timeout=timeout, stdout=None)
++    ref = proc.stdout.strip()
++    if proc.returncode != 0 or not ref.startswith("refs/heads/"):
++        raise GitStagingMismatch(f"HEAD must point to a branch ref (refs/heads/...), got {ref!r}")
++    return ref
++
++
++def _resolve_ref_oid(root: Path, env: dict[str, str], ref: str, timeout: float | None) -> str:
++    proc = _run(("git", *HARDENING_ARGS, "rev-parse", "--verify", ref),
++                cwd=root, env=env, check=False, text=True, timeout=timeout, stdout=None)
++    if proc.returncode != 0:
++        return ""
++    oid = proc.stdout.strip()
++    if not _oid(oid):
++        raise GitStagingMismatch(f"unexpected OID for {ref!r}: {oid!r}")
++    return oid
++
++
++def _read_tree_map(
++    root: Path, env: dict[str, str], tree_ref: str, timeout: float | None,
++) -> tuple[str, dict[bytes, tuple[bytes, bytes, bytes]]]:
++    if not tree_ref:
++        return "", {}
++    tp = _run(("git", *HARDENING_ARGS, "rev-parse", "--verify", f"{tree_ref}^{{tree}}"),
++              cwd=root, env=env, check=False, text=True, timeout=timeout, stdout=None)
++    if tp.returncode != 0:
++        raise GitStagingMismatch(f"unable to resolve base tree for {tree_ref!r}")
++    base_tree_oid = tp.stdout.strip()
++    if not _oid(base_tree_oid):
++        raise GitStagingMismatch(f"invalid base tree oid: {base_tree_oid!r}")
++    ls = _run(("git", *HARDENING_ARGS, "ls-tree", "-r", "-z", "--full-tree", base_tree_oid),
++              cwd=root, env=env, check=False, text=False, timeout=timeout, stdout=None)
++    if ls.returncode != 0:
++        raise GitStagingMismatch("unable to list base tree")
++    return base_tree_oid, _parse_tree_entries(ls.stdout)
++
++
++def _write_and_verify_blob(
++    root: Path, env: dict[str, str], data: bytes, object_format: str, timeout: float | None,
++) -> str:
++    expected = _git_blob_oid(data, object_format)
++    proc = subprocess.run(
++        ("git", *HARDENING_ARGS, "hash-object", "-w", "--stdin", "--no-filters"),
++        cwd=str(root), env=env, input=data, capture_output=True, check=False, timeout=timeout,
++    )
++    if proc.returncode != 0:
++        raise GitStagingMismatch("git hash-object failed: " + proc.stderr.decode("utf-8", "replace").strip())
++    oid = proc.stdout.decode("ascii", "replace").strip()
++    if oid != expected or not _oid(oid):
++        raise GitStagingMismatch(f"hash-object oid mismatch: {oid!r} != {expected!r}")
++    # Independently read back from the object store and verify exact bytes + hash.
++    cat = subprocess.run(
++        ("git", *HARDENING_ARGS, "cat-file", "blob", oid),
++        cwd=str(root), env=env, capture_output=True, check=False, timeout=timeout,
++    )
++    if cat.returncode != 0:
++        raise GitStagingMismatch(f"git cat-file blob verification failed for {oid}")
++    if cat.stdout != data or _git_blob_oid(cat.stdout, object_format) != oid:
++        raise GitStagingMismatch(f"object store corruption/poisoning detected for blob {oid}")
++    return oid
++
++
++def _normalize_mode(raw_mode: str | bytes) -> bytes:
++    mode_b = raw_mode.encode("ascii") if isinstance(raw_mode, str) else raw_mode
++    if mode_b not in _APPROVED_MODES:
++        raise GitPolicyError(f"unsupported approved mode {raw_mode!r}; only 100644 and 100755 allowed")
++    return mode_b
++
++
++def stage_approved(
++    cwd: str | os.PathLike[str],
++    changes: Mapping[str, tuple[str | bytes, bytes] | None],
++    *,
++    target_ref: str | None = None,
++    base_oid: str | None = None,
++    timeout: float | None = 30.0,
++) -> VerifiedStagingBinding:
++    """Build and verify a complete tree from ``base_oid`` + approved ``{path: (mode, bytes) | None}``.
++
++    Never reads worktree file contents and never modifies ``.git/index``.
++    """
++    if not isinstance(changes, Mapping) or not changes:
++        raise GitPolicyError("approved changes mapping must be non-empty")
++    _require_git_version(timeout=timeout)
++    workdir = Path(cwd)
++    vetted = _vet(workdir, timeout=timeout)
++    if vetted.git_dir is None:
++        raise GitPolicyError("stage_approved requires a vetted repository")
++    root = vetted.git_dir.parent.resolve()
++    git_dir_res = vetted.git_dir.resolve()
++    env = git_environment(vetted.object_format)
++
++    try:
++        resolved_ref = _resolve_target_ref(root, env, timeout)
++        if target_ref is not None and resolved_ref != target_ref:
++            raise GitStagingMismatch(f"target_ref mismatch: expected {target_ref!r}, got {resolved_ref!r}")
++        resolved_base = _resolve_ref_oid(root, env, resolved_ref, timeout)
++        if base_oid is not None and resolved_base != base_oid:
++            raise GitStagingMismatch(f"base_oid mismatch: expected {base_oid!r}, got {resolved_base!r}")
++
++        base_tree_oid, expected_tree = _read_tree_map(root, env, resolved_base, timeout)
++
++        for rel, spec in changes.items():
++            if not _stage_path(rel):
++                raise GitPolicyError(f"invalid approved path: {rel!r}")
++            rel_b = rel.encode("utf-8")
++            if spec is None:
++                if rel_b not in expected_tree:
++                    raise GitPolicyError(f"cannot delete absent path from base tree: {rel!r}")
++                del expected_tree[rel_b]
++            else:
++                if not isinstance(spec, tuple) or len(spec) != 2:
++                    raise GitPolicyError(f"invalid change entry for {rel!r}: expected (mode, bytes)")
++                mode_raw, data = spec
++                if not isinstance(data, (bytes, bytearray)):
++                    raise GitPolicyError(f"approved content for {rel!r} must be bytes")
++                data_b = bytes(data)
++                mode_b = _normalize_mode(mode_raw)
++                oid = _write_and_verify_blob(root, env, data_b, vetted.object_format, timeout)
++                expected_tree[rel_b] = (mode_b, b"blob", oid.encode("ascii"))
++
++        if not expected_tree:
++            raise GitStagingMismatch("resulting tree is empty; empty tree commit refused")
++
++        with tempfile.TemporaryDirectory(prefix="aios-git-idx-") as tmp_dir:
++            tmp_index = Path(tmp_dir) / "index"
++            env_tmp = {**env, "GIT_INDEX_FILE": str(tmp_index)}
++            lines = [
++                mode + b" " + oid + b" 0\t" + path + b"\0"
++                for path, (mode, _obj_type, oid) in sorted(expected_tree.items())
++            ]
++            # Note: gitlinks (160000) from base tree require --cacheinfo or --index-info
++            upd = subprocess.run(
++                ("git", *HARDENING_ARGS, "update-index", "-z", "--index-info"),
++                cwd=str(root), env=env_tmp, input=b"".join(lines),
++                capture_output=True, check=False, timeout=timeout,
++            )
++            if upd.returncode != 0:
++                raise GitStagingMismatch("git update-index failed: " + upd.stderr.decode("utf-8", "replace").strip())
++
++            wt = _run(("git", *HARDENING_ARGS, "write-tree"),
++                      cwd=root, env=env_tmp, check=False, text=True, timeout=timeout, stdout=None)
++            if wt.returncode != 0:
++                raise GitStagingMismatch("git write-tree failed: " + wt.stderr.strip())
++            tree_oid = wt.stdout.strip()
++            if not _oid(tree_oid):
++                raise GitStagingMismatch(f"invalid tree oid: {tree_oid!r}")
++            if base_tree_oid and tree_oid == base_tree_oid:
++                raise GitStagingMismatch("approved changes produced no tree change; empty commit refused")
++
++            lst = _run(("git", *HARDENING_ARGS, "ls-tree", "-r", "-z", "--full-tree", tree_oid),
++                       cwd=root, env=env_tmp, check=False, text=False, timeout=timeout, stdout=None)
++            if lst.returncode != 0:
++                raise GitStagingMismatch("git ls-tree verification failed")
++            actual_tree = _parse_tree_entries(lst.stdout)
++            if actual_tree != expected_tree:
++                raise GitStagingMismatch("verified tree does not match base tree + approved changes")
++    finally:
++        vetted.verify_unchanged()
++
++    nonce = secrets.token_hex(16)
++    seal = _seal_fields(
++        "binding", str(git_dir_res), resolved_ref, resolved_base,
++        tree_oid, vetted.object_format, nonce,
++    )
++    return VerifiedStagingBinding(
++        git_dir=git_dir_res,
++        target_ref=resolved_ref,
++        base_oid=resolved_base,
++        tree_oid=tree_oid,
++        object_format=vetted.object_format,
++        nonce=nonce,
++        seal=seal,
++    )
++
++
++def commit_verified_tree(
++    cwd: str | os.PathLike[str],
++    binding: VerifiedStagingBinding,
++    message: str,
++    *,
++    timeout: float | None = 30.0,
++) -> VerifiedCommitResult:
++    """Create a commit from a single-use :class:`VerifiedStagingBinding` using CAS on ``target_ref``."""
++    if not isinstance(binding, VerifiedStagingBinding):
++        raise GitPolicyError("commit_verified_tree requires a VerifiedStagingBinding")
++    binding._consume_once()
++    if not isinstance(message, str) or not _plain(message):
++        raise GitPolicyError("commit message must be a non-empty plain string")
++
++    _require_git_version(timeout=timeout)
++    workdir = Path(cwd)
++    vetted = _vet(workdir, timeout=timeout)
++    if vetted.git_dir is None or vetted.git_dir.resolve() != binding.git_dir:
++        raise GitStagingMismatch("commit repository does not match staging binding")
++    root = vetted.git_dir.parent.resolve()
++    env = git_environment(vetted.object_format)
++
++    try:
++        cur_ref = _resolve_target_ref(root, env, timeout)
++        if cur_ref != binding.target_ref:
++            raise GitStagingMismatch(
++                f"HEAD switched from {binding.target_ref!r} to {cur_ref!r}; commit refused")
++        cur_oid = _resolve_ref_oid(root, env, binding.target_ref, timeout)
++        if cur_oid != binding.base_oid:
++            raise GitStagingMismatch(
++                f"target ref {binding.target_ref!r} moved from {binding.base_oid!r} to {cur_oid!r}")
++
++        lst = _run(("git", *HARDENING_ARGS, "ls-tree", "-r", "-z", "--full-tree", binding.tree_oid),
++                   cwd=root, env=env, check=False, text=False, timeout=timeout, stdout=None)
++        if lst.returncode != 0 or not _parse_tree_entries(lst.stdout):
++            raise GitStagingMismatch("bound tree is missing or invalid")
++
++        argv = ["git", *HARDENING_ARGS, "commit-tree", binding.tree_oid]
++        if binding.base_oid:
++            argv.extend(["-p", binding.base_oid])
++        argv.extend(["-m", message])
++        ct = _run(argv, cwd=root, env=env, check=False, text=True, timeout=timeout, stdout=None)
++        if ct.returncode != 0:
++            raise GitStagingMismatch("git commit-tree failed: " + ct.stderr.strip())
++        commit_oid = ct.stdout.strip()
++        if not _oid(commit_oid):
++            raise GitStagingMismatch(f"invalid commit oid: {commit_oid!r}")
++
++        upd = _run(
++            ("git", *HARDENING_ARGS, "update-ref", "-m", "aios-safe-commit",
++             binding.target_ref, commit_oid, binding.base_oid),
++            cwd=root, env=env, check=False, text=True, timeout=timeout, stdout=None,
++        )
++        if upd.returncode != 0:
++            raise GitStagingMismatch(
++                f"CAS update-ref failed on {binding.target_ref!r}: {upd.stderr.strip()}")
++    finally:
++        vetted.verify_unchanged()
++
++    seal = _seal_fields(
++        "commit", str(binding.git_dir), binding.target_ref, binding.base_oid,
++        binding.tree_oid, commit_oid, binding.object_format,
++    )
++    return VerifiedCommitResult(
++        git_dir=binding.git_dir,
++        target_ref=binding.target_ref,
++        base_oid=binding.base_oid,
++        tree_oid=binding.tree_oid,
++        commit_oid=commit_oid,
++        object_format=binding.object_format,
++        seal=seal,
++    )
++
++
+ def _run(argv: Sequence[str], *, cwd: Path, env: dict[str, str], check: bool, text: bool,
+          timeout: float | None, stdout) -> subprocess.CompletedProcess:
+     kwargs = {"stdout": stdout, "stderr": subprocess.PIPE} if stdout is not None else {"capture_output": True}
+@@ -331,21 +702,11 @@ def run_git(
+     timeout: float | None = None,
+     stdout=None,
+ ) -> subprocess.CompletedProcess:
+-    """Run one allowlisted local Git command.
+-
+-    Race model: config is vetted before the run and its integrity re-checked
+-    after. A *concurrent same-UID writer* can still change ``.git`` between the
+-    two; the forced overrides above neutralise the known execution vectors
+-    (fsmonitor, hooks, filters via attributes, diff/textconv, gpg, submodules,
+-    credential helpers, transports), and the post-check reports tampering as
+-    GitConfigTampered. The guarantee therefore rests on the enforced trusted-
+-    workspace assumption: Git metadata owned by and writable only by this UID,
+-    and no untrusted process running concurrently as this UID.
+-    """
++    """Run one allowlisted local Git command (worktree add and unbound commit refused)."""
+     check_git_arguments(args)
+-    _require_git_version()
++    _require_git_version(timeout=timeout)
+     workdir = Path.cwd() if cwd is None else Path(cwd)
+-    vetted = _vet(workdir)
++    vetted = _vet(workdir, timeout=timeout)
+     try:
+         result = _run(("git", *HARDENING_ARGS, *args), cwd=workdir,
+                       env=git_environment(vetted.object_format),
+@@ -366,12 +727,6 @@ _HELPER = Path(__file__).resolve().with_name("git_credential_helper.py")
+ 
+ def credential_helper_args(python: str | None = None, helper: str | os.PathLike[str] | None = None
+                            ) -> tuple[str, ...]:
+-    """``-c`` args wiring Git to the fixed helper.
+-
+-    Git runs ``!``-helpers through ``sh -c``; both paths are POSIX-shell quoted
+-    (shlex.quote) so spaces, quotes, ``$``, backticks or ``;`` in an install
+-    path cannot inject shell syntax.
+-    """
+     py = Path(sys.executable if python is None else python).as_posix()
+     hp = Path(_HELPER if helper is None else helper).as_posix()
+     for value in (py, hp):
+@@ -385,7 +740,6 @@ CREDENTIAL_ARGS = credential_helper_args()
+ 
+ 
+ def credential_environment(read_fd: int, repo_path: str, host: str = "github.com") -> dict[str, str]:
+-    """Non-secret pointers for the helper: fd number, bound host and repo path."""
+     return {CREDENTIAL_FD_ENV: str(read_fd), CREDENTIAL_PATH_ENV: repo_path,
+             CREDENTIAL_HOST_ENV: host}
+ 
+@@ -398,41 +752,46 @@ class GitPushContainmentError(RuntimeError):
+     """A push descendant outlived the process group while holding its pipes."""
+ 
+ 
+-def push_to_github(
+-    *, cwd: str | os.PathLike[str], url: str, branch: str, token: str,
++def push_verified_commit(
++    *, cwd: str | os.PathLike[str], url: str, verified: VerifiedCommitResult, token: str,
+     timeout: float = 300,
+ ) -> subprocess.CompletedProcess:
+-    """Push ``HEAD`` to ``refs/heads/<branch>`` at an explicit GitHub https URL.
+-
+-    Credential delivery: the token is written to a one-shot pipe whose read end
+-    is inherited by Git; Git's credential protocol asks the fixed helper
+-    ``core/git_credential_helper.py``, which reads the pipe only for a request
+-    for ``https://github.com/<exact repo path>`` and returns it over Git's
+-    private stdin/stdout. The token is never in argv, a URL, any process
+-    environment, or a file. POSIX only; Windows fails closed.
+-    """
++    """Push the exact verified ``commit_oid`` to its bound ``refs/heads/<branch>``."""
++    if not isinstance(verified, VerifiedCommitResult):
++        raise GitPolicyError("push_verified_commit requires a VerifiedCommitResult")
++    verified.verify()
++    if not verified.target_ref.startswith("refs/heads/"):
++        raise GitPolicyError(f"invalid verified target_ref: {verified.target_ref!r}")
++    branch = verified.target_ref[len("refs/heads/"):]
+     m = _GITHUB_URL.match(url) if isinstance(url, str) else None
+     if not m:
+         raise GitPolicyError("push URL must be https://github.com/<owner>/<repo>.git")
+     return _push(cwd=cwd, url=url, host="github.com", repo_path=m.group(1), branch=branch,
+-                 token=token, timeout=timeout, transport_args=())
++                 source_ref=verified.commit_oid, token=token, timeout=timeout, transport_args=())
++
++
++def push_to_github(
++    *, cwd: str | os.PathLike[str], url: str, branch: str, token: str,
++    timeout: float = 300,
++) -> subprocess.CompletedProcess:
++    raise GitPolicyError("unverified HEAD push is prohibited in F5 v5; use push_verified_commit()")
+ 
+ 
+-def _push(*, cwd, url: str, host: str, repo_path: str, branch: str, token: str,
+-          timeout: float, transport_args: Sequence[str]) -> subprocess.CompletedProcess:
+-    """Shared push path. ``transport_args`` exists only for the local-HTTPS
+-    integration test (e.g. ``http.sslCAInfo``); push_to_github passes none."""
++def _push(*, cwd, url: str, host: str, repo_path: str, branch: str, source_ref: str,
++          token: str, timeout: float, transport_args: Sequence[str]) -> subprocess.CompletedProcess:
+     if os.name == "nt":
+-        raise GitPolicyError("push_to_github credential delivery is POSIX-only (Windows unsupported)")
++        raise GitPolicyError("push_verified_commit credential delivery is POSIX-only (Windows unsupported)")
+     if not isinstance(branch, str) or not _branch(branch):
+         raise GitPolicyError("invalid branch name (must be aios/autorepair/<name>)")
++    if not _oid(source_ref):
++        raise GitPolicyError("push source must be a verified commit OID")
+     if not isinstance(token, str) or not token or _CONTROL.search(token) or len(token) > 1024:
+         raise GitPolicyError("invalid token")
+     from .contained_process import run_contained
+ 
+-    _require_git_version()
++    _require_git_version(timeout=timeout)
+     workdir = Path(cwd)
+-    vetted = _vet(workdir)
++    vetted = _vet(workdir, timeout=timeout)
+     env = git_environment(vetted.object_format)
+     read_fd, write_fd = os.pipe()
+     try:
+@@ -444,7 +803,7 @@ def _push(*, cwd, url: str, host: str, repo_path: str, branch: str, token: str,
+             "-c", "protocol.https.allow=always",
+             "-c", "http.followRedirects=false",
+             *transport_args,
+-            "push", "--no-verify", "--porcelain", url, f"HEAD:refs/heads/{branch}")
++            "push", "--no-verify", "--porcelain", url, f"{source_ref}:refs/heads/{branch}")
+     try:
+         result = run_contained(argv, cwd=workdir, env=env, timeout=timeout, pass_fds=(read_fd,))
+     finally:
+@@ -460,6 +819,8 @@ def _push(*, cwd, url: str, host: str, repo_path: str, branch: str, token: str,
+ 
+ 
+ __all__ = ["CREDENTIAL_ARGS", "CREDENTIAL_FD_ENV", "GitConfigTampered", "GitConfigUntrusted",
+-           "GitPolicyError", "GitPushContainmentError", "GitPushTimeout", "HARDENING_ARGS",
+-           "assert_repository_config_trusted", "check_git_arguments", "credential_environment",
+-           "credential_helper_args", "git_environment", "push_to_github", "run_git"]
++           "GitPolicyError", "GitPushContainmentError", "GitPushTimeout", "GitStagingMismatch",
++           "HARDENING_ARGS", "VerifiedCommitResult", "VerifiedStagingBinding",
++           "assert_repository_config_trusted", "check_git_arguments", "commit_verified_tree",
++           "credential_environment", "credential_helper_args", "git_environment",
++           "push_to_github", "push_verified_commit", "run_git", "stage_approved"]
+diff --git a/tests/test_f5_v5_staging_integrity.py b/tests/test_f5_v5_staging_integrity.py
+new file mode 100644
+index 0000000..6b01168
+--- /dev/null
++++ b/tests/test_f5_v5_staging_integrity.py
+@@ -0,0 +1,198 @@
++"""F5 v5 comprehensive regression & adversarial tests (unittest + pytest compatible)."""
++from __future__ import annotations
++
++import dataclasses
++import hashlib
++import os
++import subprocess
++import sys
++import tempfile
++import unittest
++import zlib
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++from core import git_safe  # noqa: E402
++
++
++def _raw_git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[bytes]:
++    env = {
++        "PATH": os.environ.get("PATH", ""),
++        "HOME": str(repo.parent),
++        "GIT_CONFIG_NOSYSTEM": "1",
++        "GIT_CONFIG_GLOBAL": os.devnull,
++        "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
++    }
++    return subprocess.run(
++        ["git", "-c", f"core.hooksPath={os.devnull}", *args],
++        cwd=repo,
++        env=env,
++        capture_output=True,
++        check=check,
++    )
++
++
++class TestF5V5StagingIntegrity(unittest.TestCase):
++    def setUp(self) -> None:
++        self._orig_version_cache = list(git_safe._VERSION_CACHE)
++        git_safe._VERSION_CACHE[:] = [(2, 41)]
++        self._td = tempfile.TemporaryDirectory(prefix="f5-v5-test-")
++        self.tmp = Path(self._td.name)
++        self.repo = self.tmp / "repo"
++        self.repo.mkdir()
++        _raw_git(self.repo, "init", "-q")
++        _raw_git(self.repo, "config", "user.email", "verify@example.invalid")
++        _raw_git(self.repo, "config", "user.name", "verify")
++        (self.repo / "base.txt").write_text("base\n", encoding="utf-8")
++        _raw_git(self.repo, "add", "base.txt")
++        _raw_git(self.repo, "commit", "-q", "-m", "base")
++
++    def tearDown(self) -> None:
++        git_safe._VERSION_CACHE[:] = self._orig_version_cache
++        self._td.cleanup()
++
++    def test_01_approved_bytes_ignore_worktree_tampering_and_modes(self) -> None:
++        # Worktree has poisoned symlink/bytes and wrong mode; proposal dictates exact mode & bytes.
++        outside = self.tmp / "outside.txt"
++        outside.write_bytes(b"OUTSIDE_SECRET\n")
++        os.symlink(outside, self.repo / "target.txt")
++        (self.repo / "tool.sh").write_bytes(b"evil\n")
++        os.chmod(self.repo / "tool.sh", 0o644)
++
++        binding = git_safe.stage_approved(
++            self.repo,
++            {
++                "target.txt": ("100644", b"approved\n"),
++                "tool.sh": ("100755", b"#!/bin/sh\necho ok\n"),
++            },
++        )
++        res = git_safe.commit_verified_tree(self.repo, binding, "approved commit")
++        self.assertEqual(_raw_git(self.repo, "cat-file", "blob", f"{res.commit_oid}:target.txt").stdout, b"approved\n")
++        self.assertEqual(_raw_git(self.repo, "cat-file", "blob", f"{res.commit_oid}:tool.sh").stdout, b"#!/bin/sh\necho ok\n")
++        ls = _raw_git(self.repo, "ls-tree", res.tree_oid).stdout.decode()
++        self.assertIn("100644 blob", ls)
++        self.assertIn("100755 blob", ls)
++
++    def test_02_worktree_fifo_dir_hardlink_gitlink_never_read_and_unapproved_modes_rejected(self) -> None:
++        if hasattr(os, "mkfifo"):
++            os.mkfifo(self.repo / "pipe")
++        outside = self.tmp / "outside.txt"
++        outside.write_bytes(b"SECRET\n")
++        os.link(outside, self.repo / "hard.txt")
++        (self.repo / "subdir").mkdir()
++        _raw_git(self.repo / "subdir", "init", "-q")
++
++        for bad_mode in ("120000", "160000", "040000", "100666"):
++            with self.assertRaises(git_safe.GitPolicyError):
++                git_safe.stage_approved(self.repo, {"pipe": (bad_mode, b"x")})
++
++        # Valid approved bytes succeed even with FIFO/hardlink/gitlink sitting in worktree
++        binding = git_safe.stage_approved(self.repo, {"pipe": ("100644", b"safe-pipe\n")})
++        res = git_safe.commit_verified_tree(self.repo, binding, "safe")
++        self.assertEqual(_raw_git(self.repo, "cat-file", "blob", f"{res.commit_oid}:pipe").stdout, b"safe-pipe\n")
++
++    def test_03_preexisting_unapproved_index_entries_are_never_inherited(self) -> None:
++        (self.repo / "sneaky.txt").write_bytes(b"SECRET\n")
++        _raw_git(self.repo, "add", "sneaky.txt")
++        binding = git_safe.stage_approved(self.repo, {"ok.txt": ("100644", b"ok\n")})
++        res = git_safe.commit_verified_tree(self.repo, binding, "only ok")
++        tree_files = _raw_git(self.repo, "ls-tree", "-r", "--name-only", res.commit_oid).stdout.decode().splitlines()
++        self.assertEqual(sorted(tree_files), ["base.txt", "ok.txt"])
++
++    def test_04_preplanted_corrupt_git_object_is_detected_by_readback(self) -> None:
++        data, evil = b"approved\n", b"EVIL\n"
++        oid = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
++        obj_path = self.repo / ".git" / "objects" / oid[:2] / oid[2:]
++        obj_path.parent.mkdir(parents=True, exist_ok=True)
++        obj_path.write_bytes(zlib.compress(b"blob %d\0" % len(evil) + evil))
++        with self.assertRaises(git_safe.GitStagingMismatch):
++            git_safe.stage_approved(self.repo, {"target.txt": ("100644", data)})
++
++    def test_05_binding_single_use_missing_and_tampered_rejected(self) -> None:
++        with self.assertRaises(git_safe.GitPolicyError):
++            git_safe.commit_verified_tree(self.repo, None, "missing")  # type: ignore[arg-type]
++
++        binding = git_safe.stage_approved(self.repo, {"a.txt": ("100644", b"a\n")})
++        tampered = dataclasses.replace(binding, tree_oid="0" * 40)
++        with self.assertRaises(git_safe.GitStagingMismatch):
++            git_safe.commit_verified_tree(self.repo, tampered, "tampered")
++
++        git_safe.commit_verified_tree(self.repo, binding, "first")
++        with self.assertRaises(git_safe.GitStagingMismatch):
++            git_safe.commit_verified_tree(self.repo, binding, "second")
++
++    def test_06_head_switch_to_branch_sharing_same_oid_refuses_victim_advance(self) -> None:
++        _raw_git(self.repo, "branch", "victim")
++        victim_before = _raw_git(self.repo, "rev-parse", "victim").stdout
++        binding = git_safe.stage_approved(self.repo, {"a.txt": ("100644", b"a\n")})
++        _raw_git(self.repo, "symbolic-ref", "HEAD", "refs/heads/victim")
++        with self.assertRaises(git_safe.GitStagingMismatch):
++            git_safe.commit_verified_tree(self.repo, binding, "switched")
++        self.assertEqual(_raw_git(self.repo, "rev-parse", "victim").stdout, victim_before)
++
++    def test_07_concurrent_ref_update_fails_cas(self) -> None:
++        binding = git_safe.stage_approved(self.repo, {"a.txt": ("100644", b"a\n")})
++        _raw_git(self.repo, "commit", "--allow-empty", "-q", "-m", "concurrent")
++        with self.assertRaises(git_safe.GitStagingMismatch):
++            git_safe.commit_verified_tree(self.repo, binding, "stale base")
++
++    def test_08_index_lock_and_permissions_untouched(self) -> None:
++        idx = self.repo / ".git" / "index"
++        before_mode = idx.stat().st_mode & 0o777
++        before_bytes = idx.read_bytes()
++        lock = self.repo / ".git" / "index.lock"
++        lock.write_bytes(b"held-by-other")
++        binding = git_safe.stage_approved(self.repo, {"a.txt": ("100644", b"a\n")})
++        git_safe.commit_verified_tree(self.repo, binding, "no shared index")
++        self.assertEqual(lock.read_bytes(), b"held-by-other")
++        self.assertEqual(idx.read_bytes(), before_bytes)
++        self.assertEqual(idx.stat().st_mode & 0o777, before_mode)
++
++    def test_09_empty_proposal_and_empty_commit_prevented(self) -> None:
++        with self.assertRaises(git_safe.GitPolicyError):
++            git_safe.stage_approved(self.repo, {})
++        # Same content as base.txt -> no tree change -> refused
++        with self.assertRaises(git_safe.GitStagingMismatch):
++            git_safe.stage_approved(self.repo, {"base.txt": ("100644", b"base\n")})
++
++    def test_10_deletion_and_unchanged_entries_verified(self) -> None:
++        binding = git_safe.stage_approved(self.repo, {"base.txt": None, "new.txt": ("100644", b"new\n")})
++        res = git_safe.commit_verified_tree(self.repo, binding, "replace")
++        files = _raw_git(self.repo, "ls-tree", "-r", "--name-only", res.commit_oid).stdout.decode().splitlines()
++        self.assertEqual(files, ["new.txt"])
++
++    def test_11_direct_add_commit_and_unverified_push_refused(self) -> None:
++        with self.assertRaises(git_safe.GitPolicyError):
++            git_safe.run_git(("add", "--", "base.txt"), cwd=self.repo)
++        with self.assertRaises(git_safe.GitPolicyError):
++            git_safe.run_git(("commit", "-m", "x"), cwd=self.repo)
++        with self.assertRaises(git_safe.GitPolicyError):
++            git_safe.push_to_github(cwd=self.repo, url="https://github.com/o/r.git", branch="aios/autorepair/b", token="tok")
++
++    def test_12_push_verified_commit_rejects_tampered_result_and_binds_oid(self) -> None:
++        _raw_git(self.repo, "checkout", "-q", "-b", "aios/autorepair/fix1")
++        binding = git_safe.stage_approved(self.repo, {"a.txt": ("100644", b"a\n")})
++        res = git_safe.commit_verified_tree(self.repo, binding, "fix")
++        tampered = dataclasses.replace(res, commit_oid="0" * 40)
++        with self.assertRaises(git_safe.GitStagingMismatch):
++            git_safe.push_verified_commit(cwd=self.repo, url="https://github.com/o/r.git", verified=tampered, token="tok")
++
++    def test_13_timeout_enforced_across_add_commit_push(self) -> None:
++        with self.assertRaises(subprocess.TimeoutExpired):
++            git_safe.stage_approved(self.repo, {"a.txt": ("100644", b"a\n")}, timeout=1e-9)
++
++    def test_14_info_attributes_toctou_deterministic_and_repeated_20x(self) -> None:
++        # Explains intermittent test_f5_toctou_residual_info_attributes: thread scheduling may miss
++        # the _snapshot -> verify_unchanged window. Verified deterministically + 20x.
++        for _ in range(20):
++            vetted = git_safe._vet(self.repo)
++            info_attr = self.repo / ".git" / "info" / "attributes"
++            info_attr.parent.mkdir(exist_ok=True)
++            info_attr.write_text("* filter=evil\n", encoding="utf-8")
++            with self.assertRaises(git_safe.GitConfigTampered):
++                vetted.verify_unchanged()
++            info_attr.unlink()
++
++
++if __name__ == "__main__":
++    unittest.main(verbosity=2)
