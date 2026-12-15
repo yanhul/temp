@@ -1,0 +1,926 @@
+COMMAND: /home/container/aios-lab-venv-e0eabdd/bin/python -m pytest -ra --tb=short -q tests
+COMMIT: ec87dac67c4af72766d360e57f1565a774a0bd35
+
+..................................................FFFFFFFFFFF...F....... [  4%]
+........................................................................ [  9%]
+........................................................................ [ 14%]
+..................................................ss..................s. [ 19%]
+........................................................................ [ 24%]
+........................................................................ [ 29%]
+.........s....................................s.....FFFFFFFFFFFFFFFFFFFF [ 34%]
+FF.................FFFF................................................. [ 39%]
+........................................................FFF....sFFFF.... [ 44%]
+.......Fs...FFF...Fs..................FF.F..FFFF...............s........ [ 49%]
+........................................................................ [ 54%]
+........................................................................ [ 59%]
+...................................................................ssssF [ 64%]
+.....................s....s..........ss...............................s. [ 68%]
+.................................s..s................................... [ 73%]
+........................................................................ [ 78%]
+...................................F.............ssssssssssss........... [ 83%]
+...........................F....F...F................................... [ 88%]
+.................FFFFF.............FF................................... [ 93%]
+........FFF.................F........................................... [ 98%]
+.....................                                                    [100%]
+=================================== FAILURES ===================================
+________________ test_worker_requires_authority_before_mutation ________________
+tests/test_agent_repair_worker.py:60: in test_worker_requires_authority_before_mutation
+    applied = worker.apply(
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_____________________ test_worker_refuses_protected_paths ______________________
+tests/test_agent_repair_worker.py:75: in test_worker_refuses_protected_paths
+    worker.apply(
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_worker_refuses_test_and_test_configuration_changes[tests/test_auth.py] __
+tests/test_agent_repair_worker.py:89: in test_worker_refuses_test_and_test_configuration_changes
+    worker.apply(base_sha=base, files=(ProposedFile(path, "tampered"),))
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_worker_refuses_test_and_test_configuration_changes[src/tests/test_auth.py] _
+tests/test_agent_repair_worker.py:89: in test_worker_refuses_test_and_test_configuration_changes
+    worker.apply(base_sha=base, files=(ProposedFile(path, "tampered"),))
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+__ test_worker_refuses_test_and_test_configuration_changes[test/test_auth.py] __
+tests/test_agent_repair_worker.py:89: in test_worker_refuses_test_and_test_configuration_changes
+    worker.apply(base_sha=base, files=(ProposedFile(path, "tampered"),))
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_____ test_worker_refuses_test_and_test_configuration_changes[conftest.py] _____
+tests/test_agent_repair_worker.py:89: in test_worker_refuses_test_and_test_configuration_changes
+    worker.apply(base_sha=base, files=(ProposedFile(path, "tampered"),))
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_____ test_worker_refuses_test_and_test_configuration_changes[pytest.ini] ______
+tests/test_agent_repair_worker.py:89: in test_worker_refuses_test_and_test_configuration_changes
+    worker.apply(base_sha=base, files=(ProposedFile(path, "tampered"),))
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+___ test_worker_refuses_test_and_test_configuration_changes[pyproject.toml] ____
+tests/test_agent_repair_worker.py:89: in test_worker_refuses_test_and_test_configuration_changes
+    worker.apply(base_sha=base, files=(ProposedFile(path, "tampered"),))
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+__ test_worker_refuses_test_and_test_configuration_changes[sitecustomize.py] ___
+tests/test_agent_repair_worker.py:89: in test_worker_refuses_test_and_test_configuration_changes
+    worker.apply(base_sha=base, files=(ProposedFile(path, "tampered"),))
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+___ test_worker_refuses_test_and_test_configuration_changes[module_test.py] ____
+tests/test_agent_repair_worker.py:89: in test_worker_refuses_test_and_test_configuration_changes
+    worker.apply(base_sha=base, files=(ProposedFile(path, "tampered"),))
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+________________________ test_worker_refuses_stale_base ________________________
+tests/test_agent_repair_worker.py:97: in test_worker_refuses_stale_base
+    worker.apply(
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_________________________ test_worker_full_repair_path _________________________
+tests/test_agent_repair_worker.py:153: in test_worker_full_repair_path
+    proposal, applied, tested = worker.repair(
+core/agent_repair_worker.py:322: in repair
+    applied = self.apply(base_sha=base_sha, files=proposal.files)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+__________ test_f5_e2e_malicious_git_config_fsmonitor_is_not_executed __________
+tests/test_b09_remediation_f1_f3_f5.py:289: in test_f5_e2e_malicious_git_config_fsmonitor_is_not_executed
+    call()
+tests/test_b09_remediation_f1_f3_f5.py:287: in <lambda>
+    for call in (lambda: _worker(repo)._require_base(sha), lambda: _require_clean_base(repo, sha)):
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_________________ test_f5_hooks_and_global_config_are_ignored __________________
+/home/container/aios-pr-checkouts/pr199/tests/test_b09_remediation_f1_f3_f5.py:315: in test_f5_hooks_and_global_config_are_ignored
+    publish.git("add", "--", "b.txt")
+/home/container/aios-pr-checkouts/pr199/scripts/ci_repair_publish.py:18: in git
+    p = run_git(args, check=True)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/container/aios-pr-checkouts/pr199/core/git_safe.py:349: in run_git
+    _require_git_version()
+/home/container/aios-pr-checkouts/pr199/core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+__________ test_f5_benign_checkout_config_preserves_git_functionality __________
+tests/test_b09_remediation_f1_f3_f5.py:329: in test_f5_benign_checkout_config_preserves_git_functionality
+    assert run_git(("rev-parse", "HEAD"), cwd=repo, check=True).stdout.strip() == sha
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[core]\n\thooksPath = /tmp/evil\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[core]\n\tsshCommand = /tmp/evil\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[filter "x"]\n\tclean = /tmp/evil\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[include]\n\tpath = /tmp/evil.cfg\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[alias]\n\tst = !/tmp/evil\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[extensions]\n\tworktreeConfig = true\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[url "https://evil.invalid/"]\n\tinsteadOf = https://github.com/\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[url "https://evil.invalid/"]\n\tpushInsteadOf = https://github.com/\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[remote "origin"]\n\tpushurl = https://evil.invalid/r.git\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[remote "origin"]\n\tuploadpack = /tmp/evil\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[remote "origin"]\n\tproxy = http://evil.invalid:8080\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[remote "origin"]\n\tpromisor = true\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[extensions]\n\tpartialClone = origin\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[http "https://github.com/"]\n\textraheader = AUTHORIZATION: basic x\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[http]\n\tproxy = http://evil.invalid:8080\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[credential]\n\thelper = !/tmp/evil\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[core]\n\tgitProxy = /tmp/evil\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_untrusted_repository_config_keys_fail_closed[[protocol]\n\tallow = always\n] _
+tests/test_b09_remediation_f1_f3_f5.py:362: in test_f5_untrusted_repository_config_keys_fail_closed
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+________ test_f5_untrusted_tests_run_in_disposable_copy_without_git_dir ________
+tests/test_b09_remediation_f1_f3_f5.py:386: in test_f5_untrusted_tests_run_in_disposable_copy_without_git_dir
+    _worker(repo)._require_base(sha)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_e2e_repo_config_cannot_redirect_push_credential[[url "https://evil.invalid/"]\n\tinsteadOf = https://github.com/\n] _
+tests/test_b09_remediation_f1_f3_f5.py:461: in test_f5_e2e_repo_config_cannot_redirect_push_credential
+    push_to_github(cwd=repo, url="https://github.com/yanhul/aios.git",
+core/git_safe.py:420: in push_to_github
+    return _push(cwd=cwd, url=url, host="github.com", repo_path=m.group(1), branch=branch,
+core/git_safe.py:436: in _push
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_e2e_repo_config_cannot_redirect_push_credential[[url "https://evil.invalid/"]\n\tpushInsteadOf = https://github.com/\n] _
+tests/test_b09_remediation_f1_f3_f5.py:461: in test_f5_e2e_repo_config_cannot_redirect_push_credential
+    push_to_github(cwd=repo, url="https://github.com/yanhul/aios.git",
+core/git_safe.py:420: in push_to_github
+    return _push(cwd=cwd, url=url, host="github.com", repo_path=m.group(1), branch=branch,
+core/git_safe.py:436: in _push
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_e2e_repo_config_cannot_redirect_push_credential[[credential]\n\thelper = !/tmp/evil\n] _
+tests/test_b09_remediation_f1_f3_f5.py:461: in test_f5_e2e_repo_config_cannot_redirect_push_credential
+    push_to_github(cwd=repo, url="https://github.com/yanhul/aios.git",
+core/git_safe.py:420: in push_to_github
+    return _push(cwd=cwd, url=url, host="github.com", repo_path=m.group(1), branch=branch,
+core/git_safe.py:436: in _push
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_e2e_repo_config_cannot_redirect_push_credential[[http]\n\tproxy = http://evil.invalid:8080\n] _
+tests/test_b09_remediation_f1_f3_f5.py:461: in test_f5_e2e_repo_config_cannot_redirect_push_credential
+    push_to_github(cwd=repo, url="https://github.com/yanhul/aios.git",
+core/git_safe.py:420: in push_to_github
+    return _push(cwd=cwd, url=url, host="github.com", repo_path=m.group(1), branch=branch,
+core/git_safe.py:436: in _push
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+___ test_f5_real_process_push_credential_not_observable_by_same_uid[success] ___
+tests/test_b09_remediation_f1_f3_f5.py:692: in test_f5_real_process_push_credential_not_observable_by_same_uid
+    _wait(state / "ready.json")
+tests/test_b09_remediation_f1_f3_f5.py:673: in _wait
+    assert time.time() < deadline, f"timeout waiting for {path}"
+E   AssertionError: timeout waiting for /tmp/pytest-of-container/pytest-0/test_f5_real_process_push_cred0/state/ready.json
+E   assert 1797319724.9306698 < 1797319724.9116979
+E    +  where 1797319724.9306698 = <built-in function time>()
+E    +    where <built-in function time> = <module 'time' (built-in)>.time
+___ test_f5_real_process_push_credential_not_observable_by_same_uid[failure] ___
+tests/test_b09_remediation_f1_f3_f5.py:692: in test_f5_real_process_push_credential_not_observable_by_same_uid
+    _wait(state / "ready.json")
+tests/test_b09_remediation_f1_f3_f5.py:673: in _wait
+    assert time.time() < deadline, f"timeout waiting for {path}"
+E   AssertionError: timeout waiting for /tmp/pytest-of-container/pytest-0/test_f5_real_process_push_cred1/state/ready.json
+E   assert 1797319755.0150795 < 1797319754.999989
+E    +  where 1797319755.0150795 = <built-in function time>()
+E    +    where <built-in function time> = <module 'time' (built-in)>.time
+_________ test_f5_real_process_push_timeout_kills_git_and_closes_pipe __________
+tests/test_b09_remediation_f1_f3_f5.py:724: in test_f5_real_process_push_timeout_kills_git_and_closes_pipe
+    _wait(state / "ready.json")
+tests/test_b09_remediation_f1_f3_f5.py:673: in _wait
+    assert time.time() < deadline, f"timeout waiting for {path}"
+E   AssertionError: timeout waiting for /tmp/pytest-of-container/pytest-0/test_f5_real_process_push_time0/state/ready.json
+E   assert 1797319785.101908 < 1797319785.0939093
+E    +  where 1797319785.101908 = <built-in function time>()
+E    +    where <built-in function time> = <module 'time' (built-in)>.time
+_ test_f5_toctou_config_injected_after_vetting_does_not_execute_and_is_detected _
+tests/test_b09_remediation_f1_f3_f5.py:804: in test_f5_toctou_config_injected_after_vetting_does_not_execute_and_is_detected
+    git_safe.run_git(("add", "--", "c.txt"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+____ test_f5_toctou_residual_info_attributes_race_is_detected_not_prevented ____
+tests/test_b09_remediation_f1_f3_f5.py:832: in test_f5_toctou_residual_info_attributes_race_is_detected_not_prevented
+    git_safe.run_git(("add", "--", "c.txt"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_toctou_concurrent_config_writer_never_executes_and_outcomes_are_bounded _
+tests/test_b09_remediation_f1_f3_f5.py:860: in test_f5_toctou_concurrent_config_writer_never_executes_and_outcomes_are_bounded
+    git_safe.run_git(("add", "--", f"r{i}.txt"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_trusted_workspace_assumption_rejects_shared_or_foreign_git_metadata __
+tests/test_b09_remediation_f1_f3_f5.py:881: in test_f5_trusted_workspace_assumption_rejects_shared_or_foreign_git_metadata
+    run_git(("rev-parse", "HEAD"), cwd=repo)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_________________ test_f5_add_pathspecs_are_literal_not_globs __________________
+tests/test_b09_remediation_f1_f3_f5.py:999: in test_f5_add_pathspecs_are_literal_not_globs
+    proc = run_git(("add", "--", "x*.txt"), cwd=repo)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_f5_real_git_https_push_sends_credential_only_over_tls_and_never_exposes_it _
+tests/test_b09_remediation_f1_f3_f5.py:1221: in test_f5_real_git_https_push_sends_credential_only_over_tls_and_never_exposes_it
+    assert server.authenticated.wait(60), box.get("error") or "git never authenticated"
+E   AssertionError: GitPolicyError('git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)')
+E   assert False
+E    +  where False = wait(60)
+E    +    where wait = <threading.Event at 0x7790a72dde50: unset>.wait
+E    +      where <threading.Event at 0x7790a72dde50: unset> = <tests.test_b09_remediation_f1_f3_f5._GitHTTPS object at 0x7790a7b47e00>.authenticated
+_____ test_f5_real_git_https_helper_withholds_credential_for_unbound_host ______
+tests/test_b09_remediation_f1_f3_f5.py:1247: in test_f5_real_git_https_helper_withholds_credential_for_unbound_host
+    assert "error" not in box, box.get("error")
+E   AssertionError: GitPolicyError('git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)')
+E   assert 'error' not in {'error': GitPolicyError('git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)')}
+_____ test_f5_publisher_masks_credential_echoed_by_git_and_drops_gh_token ______
+tests/test_b09_remediation_f1_f3_f5.py:1274: in test_f5_publisher_masks_credential_echoed_by_git_and_drops_gh_token
+    assert proc.returncode == 0, proc.stderr
+E   AssertionError: BLOCKED: GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+E     
+E   assert 2 == 0
+E    +  where 2 = CompletedProcess(args=['/home/container/aios-lab-venv-e0eabdd/bin/python', '/home/container/aios-pr-checkouts/pr199/sc...'], returncode=2, stdout='', stderr='BLOCKED: GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)\n').returncode
+_________________ test_f5_publisher_failed_push_exits_1_masked _________________
+tests/test_b09_remediation_f1_f3_f5.py:1305: in test_f5_publisher_failed_push_exits_1_masked
+    assert proc.returncode == 1
+E   AssertionError: assert 2 == 1
+E    +  where 2 = CompletedProcess(args=['/home/container/aios-lab-venv-e0eabdd/bin/python', '/home/container/aios-pr-checkouts/pr199/sc...'], returncode=2, stdout='', stderr='BLOCKED: GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)\n').returncode
+_____________ test_catalog_loads_registered_capabilities_and_edges _____________
+core/capability_catalog.py:34: in load_catalog
+    import yaml
+E   ModuleNotFoundError: No module named 'yaml'
+
+The above exception was the direct cause of the following exception:
+tests/test_capability_catalog.py:9: in test_catalog_loads_registered_capabilities_and_edges
+    registry = load_catalog("capabilities/registry.yaml")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/capability_catalog.py:36: in load_catalog
+    raise RuntimeError("PyYAML is required to load the capability catalog") from exc
+E   RuntimeError: PyYAML is required to load the capability catalog
+_________________ test_catalog_edges_have_registered_endpoints _________________
+core/capability_catalog.py:34: in load_catalog
+    import yaml
+E   ModuleNotFoundError: No module named 'yaml'
+
+The above exception was the direct cause of the following exception:
+tests/test_capability_catalog.py:19: in test_catalog_edges_have_registered_endpoints
+    registry = load_catalog("capabilities/registry.yaml")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/capability_catalog.py:36: in load_catalog
+    raise RuntimeError("PyYAML is required to load the capability catalog") from exc
+E   RuntimeError: PyYAML is required to load the capability catalog
+________________ test_missing_aios_local_manifest_fails_closed _________________
+core/capability_catalog.py:34: in load_catalog
+    import yaml
+E   ModuleNotFoundError: No module named 'yaml'
+
+The above exception was the direct cause of the following exception:
+tests/test_capability_catalog.py:55: in test_missing_aios_local_manifest_fails_closed
+    load_catalog(catalog)
+core/capability_catalog.py:36: in load_catalog
+    raise RuntimeError("PyYAML is required to load the capability catalog") from exc
+E   RuntimeError: PyYAML is required to load the capability catalog
+____________________ test_runner_rejects_undeclared_adapter ____________________
+tests/test_central_workload_runner.py:43: in test_runner_rejects_undeclared_adapter
+    assert "does not match manifest adapter" in p.stdout
+E   assert 'does not match manifest adapter' in ''
+E    +  where '' = CompletedProcess(args=['/home/container/aios-lab-venv-e0eabdd/bin/python', '/home/container/aios-pr-checkouts/pr199/sc...ipts/run_workload_adapter.py", line 17, in <module>\n    import yaml\nModuleNotFoundError: No module named \'yaml\'\n').stdout
+_____________________ test_runner_rejects_non_json_adapter _____________________
+tests/test_central_workload_runner.py:55: in test_runner_rejects_non_json_adapter
+    assert "valid JSON" in p.stdout
+E   assert 'valid JSON' in ''
+E    +  where '' = CompletedProcess(args=['/home/container/aios-lab-venv-e0eabdd/bin/python', '/home/container/aios-pr-checkouts/pr199/sc...ipts/run_workload_adapter.py", line 17, in <module>\n    import yaml\nModuleNotFoundError: No module named \'yaml\'\n').stdout
+________________ test_runner_accepts_pretty_json_python_adapter ________________
+tests/test_central_workload_runner.py:68: in test_runner_accepts_pretty_json_python_adapter
+    assert p.returncode == 0, p.stdout
+E   AssertionError: 
+E   assert 1 == 0
+E    +  where 1 = CompletedProcess(args=['/home/container/aios-lab-venv-e0eabdd/bin/python', '/home/container/aios-pr-checkouts/pr199/sc...ipts/run_workload_adapter.py", line 17, in <module>\n    import yaml\nModuleNotFoundError: No module named \'yaml\'\n').returncode
+__________________ test_runner_accepts_declared_shell_adapter __________________
+tests/test_central_workload_runner.py:85: in test_runner_accepts_declared_shell_adapter
+    assert p.returncode == 0, p.stdout
+E   AssertionError: 
+E   assert 1 == 0
+E    +  where 1 = CompletedProcess(args=['/home/container/aios-lab-venv-e0eabdd/bin/python', '/home/container/aios-pr-checkouts/pr199/sc...ipts/run_workload_adapter.py", line 17, in <module>\n    import yaml\nModuleNotFoundError: No module named \'yaml\'\n').returncode
+____________________ test_unsandboxed_run_is_never_attested ____________________
+/home/container/aios-pr-checkouts/pr199/tests/test_f6_f7_trusted_test_evidence.py:476: in test_unsandboxed_run_is_never_attested
+    result = _run_main(root)
+             ^^^^^^^^^^^^^^^
+/home/container/aios-pr-checkouts/pr199/tests/test_f6_f7_trusted_test_evidence.py:406: in _run_main
+    assert runner.main() == 0
+           ^^^^^^^^^^^^^
+/home/container/aios-pr-checkouts/pr199/scripts/ci_repair_run_trusted_tests.py:113: in main
+    base_tree = run_git(("rev-parse", f"{base}^{{tree}}"), cwd=repo_root, check=True).stdout.strip()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/container/aios-pr-checkouts/pr199/core/git_safe.py:349: in run_git
+    _require_git_version()
+/home/container/aios-pr-checkouts/pr199/core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+___________________ test_same_uid_workload_is_not_isolation ____________________
+tests/test_minimind_key_isolation.py:89: in test_same_uid_workload_is_not_isolation
+    me = pwd.getpwuid(os.geteuid()).pw_name
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'getpwuid(): uid not found: 999'
+________________________ test_agent_repairs_then_tests _________________________
+tests/test_repair_agent.py:72: in test_agent_repairs_then_tests
+    result = make_agent(tmp_path, Planner()).run()
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/repair_agent.py:151: in run
+    applied = self.worker.apply(
+core/agent_repair_worker.py:201: in apply
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+___________ test_load_effects_rejects_direct_unsigned_observed_state ___________
+tests/test_repair_reconcile.py:217: in test_load_effects_rejects_direct_unsigned_observed_state
+    aios, kwargs, effect = _hmac_case(tmp_path, monkeypatch)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_repair_reconcile.py:83: in _hmac_case
+    effect = worker.apply_via_aios(
+core/agent_repair_worker.py:230: in apply_via_aios
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+__ test_repair_reconcile_rejects_self_attested_hmac_receipt_and_unsigned_pass __
+tests/test_repair_reconcile.py:256: in test_repair_reconcile_rejects_self_attested_hmac_receipt_and_unsigned_pass
+    aios, kwargs, _ = _hmac_case(tmp_path, monkeypatch)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_repair_reconcile.py:83: in _hmac_case
+    effect = worker.apply_via_aios(
+core/agent_repair_worker.py:230: in apply_via_aios
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_______________ test_adapter_rejects_stale_base_before_register ________________
+tests/test_repository_patch_adapter.py:54: in test_adapter_rejects_stale_base_before_register
+    adapter.register(
+core/repository_patch_adapter.py:67: in register
+    _require_clean_base(self.root, base_sha, allowed_dirty_paths=allowed_dirty_paths)
+core/repository_patch_adapter.py:156: in _require_clean_base
+    run_git(("rev-parse", "--is-inside-work-tree"), cwd=root)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+___________________ test_adapter_requires_owned_dirty_paths ____________________
+tests/test_repository_patch_adapter.py:67: in test_adapter_requires_owned_dirty_paths
+    adapter.register(
+core/repository_patch_adapter.py:67: in register
+    _require_clean_base(self.root, base_sha, allowed_dirty_paths=allowed_dirty_paths)
+core/repository_patch_adapter.py:156: in _require_clean_base
+    run_git(("rev-parse", "--is-inside-work-tree"), cwd=root)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+______ test_adapter_executes_atomic_provider_operation_and_emits_evidence ______
+tests/test_repository_patch_adapter.py:77: in test_adapter_executes_atomic_provider_operation_and_emits_evidence
+    adapter.register(
+core/repository_patch_adapter.py:67: in register
+    _require_clean_base(self.root, base_sha, allowed_dirty_paths=allowed_dirty_paths)
+core/repository_patch_adapter.py:156: in _require_clean_base
+    run_git(("rev-parse", "--is-inside-work-tree"), cwd=root)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+________________ test_adapter_integrates_with_real_aios_runtime ________________
+tests/test_repository_patch_adapter.py:143: in test_adapter_integrates_with_real_aios_runtime
+    result = apply_via_aios(
+core/repository_patch_adapter.py:225: in apply_via_aios
+    adapter.register(effect["effect_id"], files, base_sha=base_sha, allowed_dirty_paths=allowed_dirty_paths)
+core/repository_patch_adapter.py:67: in register
+    _require_clean_base(self.root, base_sha, allowed_dirty_paths=allowed_dirty_paths)
+core/repository_patch_adapter.py:156: in _require_clean_base
+    run_git(("rev-parse", "--is-inside-work-tree"), cwd=root)
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+__________ test_worker_iterative_patches_remain_inside_aios_boundary ___________
+tests/test_repository_patch_adapter.py:210: in test_worker_iterative_patches_remain_inside_aios_boundary
+    first = worker.apply_via_aios(
+core/agent_repair_worker.py:230: in apply_via_aios
+    self._require_base(base_sha, allowed_dirty_paths=owned)
+core/agent_repair_worker.py:167: in _require_base
+    if self._git("rev-parse", "HEAD") != base_sha:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/agent_repair_worker.py:157: in _git
+    proc = run_git(args, cwd=self.root, timeout=self.timeout_seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_git_head_child_does_not_receive_deployment_secrets[AIOS_AUTHORITY_ATTESTATION_SECRET] _
+tests/test_subprocess_env_call_sites.py:237: in test_git_head_child_does_not_receive_deployment_secrets
+    adapter.git_head(tmp_path)
+adapters/minimind/adapter.py:52: in git_head
+    proc = run_git(("rev-parse", "HEAD"), cwd=root, timeout=5)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_git_head_child_does_not_receive_deployment_secrets[AIOS_EVIDENCE_SIGNING_SECRET] _
+tests/test_subprocess_env_call_sites.py:237: in test_git_head_child_does_not_receive_deployment_secrets
+    adapter.git_head(tmp_path)
+adapters/minimind/adapter.py:52: in git_head
+    proc = run_git(("rev-parse", "HEAD"), cwd=root, timeout=5)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/git_safe.py:349: in run_git
+    _require_git_version()
+core/git_safe.py:210: in _require_git_version
+    raise GitPolicyError(
+E   core.git_safe.GitPolicyError: git >= 2.40 required (GIT_ATTR_SOURCE); found (2, 39)
+_ test_registered_workload_executes_through_central_aios[try.research-yanhul/try-research_workload] _
+core/capability_catalog.py:34: in load_catalog
+    import yaml
+E   ModuleNotFoundError: No module named 'yaml'
+
+The above exception was the direct cause of the following exception:
+tests/test_v1_workload_orchestration.py:56: in test_registered_workload_executes_through_central_aios
+    registry = load_catalog("capabilities/registry.yaml")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/capability_catalog.py:36: in load_catalog
+    raise RuntimeError("PyYAML is required to load the capability catalog") from exc
+E   RuntimeError: PyYAML is required to load the capability catalog
+_ test_registered_workload_executes_through_central_aios[android.assistant-yanhul/android-ai-assistant-software_device_workload] _
+core/capability_catalog.py:34: in load_catalog
+    import yaml
+E   ModuleNotFoundError: No module named 'yaml'
+
+The above exception was the direct cause of the following exception:
+tests/test_v1_workload_orchestration.py:56: in test_registered_workload_executes_through_central_aios
+    registry = load_catalog("capabilities/registry.yaml")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/capability_catalog.py:36: in load_catalog
+    raise RuntimeError("PyYAML is required to load the capability catalog") from exc
+E   RuntimeError: PyYAML is required to load the capability catalog
+_ test_registered_workload_executes_through_central_aios[rx50.engineering-yanhul/RX50-hardware_engineering_workload] _
+core/capability_catalog.py:34: in load_catalog
+    import yaml
+E   ModuleNotFoundError: No module named 'yaml'
+
+The above exception was the direct cause of the following exception:
+tests/test_v1_workload_orchestration.py:56: in test_registered_workload_executes_through_central_aios
+    registry = load_catalog("capabilities/registry.yaml")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/capability_catalog.py:36: in load_catalog
+    raise RuntimeError("PyYAML is required to load the capability catalog") from exc
+E   RuntimeError: PyYAML is required to load the capability catalog
+_________ test_terminal_receipt_is_reused_without_reexecuting_adapter __________
+tests/test_workload_receipt_durability.py:36: in test_terminal_receipt_is_reused_without_reexecuting_adapter
+    assert first.returncode == 0, first.stdout
+E   AssertionError: 
+E   assert 1 == 0
+E    +  where 1 = CompletedProcess(args=['/home/container/aios-lab-venv-e0eabdd/bin/python', '/home/container/aios-pr-checkouts/pr199/sc...ipts/run_workload_adapter.py", line 17, in <module>\n    import yaml\nModuleNotFoundError: No module named \'yaml\'\n').returncode
+=============================== warnings summary ===============================
+tests/test_kicad_adapter.py:271
+  /home/container/aios-pr-checkouts/pr199/tests/test_kicad_adapter.py:271: PytestUnknownMarkWarning: Unknown pytest.mark.integration - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.integration
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_autonomous_repair_kill_switch.py:6: could not import 'yaml': No module named 'yaml'
+SKIPPED [1] tests/test_workflow_oidc_permissions.py:14: could not import 'yaml': No module named 'yaml'
+SKIPPED [1] tests/test_audit_f05_f06_closure.py:177: Windows Job Object containment
+SKIPPED [1] tests/test_audit_f05_f06_closure.py:190: Windows Job Object containment
+SKIPPED [1] tests/test_audit_f05_f06_closure.py:321: runs where dir_fd isolation is natively unavailable (e.g. Windows)
+SKIPPED [1] tests/test_authority_ed25519.py:264: test process cannot change file ownership
+SKIPPED [1] tests/test_b09_remediation_f1_f3_f5.py:124: runtime check of the non-Linux contract
+SKIPPED [1] tests/test_b09_remediation_f1_f3_f5.py:768: Windows contract
+SKIPPED [1] tests/test_b09_remediation_f1_f3_f5.py:1007: Windows contract
+SKIPPED [1] tests/test_b09_remediation_f1_f3_f5.py:1309: non-Linux F1 contract
+SKIPPED [1] tests/test_ci_repair_run_trusted_tests.py:58: OS namespace sandbox requires Linux sudo, unshare and setpriv
+SKIPPED [1] tests/test_f6_f7_trusted_test_evidence.py:410: OS namespace sandbox requires Linux passwordless sudo, unshare and setpriv
+SKIPPED [1] tests/test_f6_f7_trusted_test_evidence.py:423: OS namespace sandbox requires Linux passwordless sudo, unshare and setpriv
+SKIPPED [1] tests/test_f6_f7_trusted_test_evidence.py:433: OS namespace sandbox requires Linux passwordless sudo, unshare and setpriv
+SKIPPED [1] tests/test_f6_f7_trusted_test_evidence.py:462: OS namespace sandbox requires Linux passwordless sudo, unshare and setpriv
+SKIPPED [1] tests/test_gateway_effect_adapter.py:174: HARNESS_GATEWAY_CLI is only configured in cross-repository CI
+SKIPPED [1] tests/test_gateway_effect_adapter.py:312: HARNESS_GATEWAY_CLI is only configured in cross-repository CI
+SKIPPED [2] tests/test_gateway_effect_adapter.py:762: HARNESS_GATEWAY_CLI is only configured in cross-repository CI
+SKIPPED [1] tests/test_kicad_adapter.py:281: kicad-cli is not installed; real CLI is exercised by its dedicated workflow
+SKIPPED [1] tests/test_l5_durability_adversarial.py:481: needs root to chown
+SKIPPED [1] tests/test_l5_durability_adversarial.py:548: needs root + setpriv to drop to an unprivileged uid
+SKIPPED [1] tests/test_minimind_key_isolation.py:180: OS isolation e2e not provisioned (parent role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:189: OS isolation e2e not provisioned (parent role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:216: OS isolation e2e not provisioned (parent role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:227: OS isolation e2e not provisioned (parent role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:250: OS isolation e2e not provisioned (parent role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:260: OS isolation e2e not provisioned (parent role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:273: OS isolation e2e not provisioned (parent role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:297: OS isolation e2e not provisioned (parent role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:340: OS isolation e2e not provisioned (agent role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:354: OS isolation e2e not provisioned (agent role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:379: OS isolation e2e not provisioned (root role): UNKNOWN
+SKIPPED [1] tests/test_minimind_key_isolation.py:390: OS isolation e2e not provisioned (root role): UNKNOWN
+FAILED tests/test_agent_repair_worker.py::test_worker_requires_authority_before_mutation
+FAILED tests/test_agent_repair_worker.py::test_worker_refuses_protected_paths
+FAILED tests/test_agent_repair_worker.py::test_worker_refuses_test_and_test_configuration_changes[tests/test_auth.py]
+FAILED tests/test_agent_repair_worker.py::test_worker_refuses_test_and_test_configuration_changes[src/tests/test_auth.py]
+FAILED tests/test_agent_repair_worker.py::test_worker_refuses_test_and_test_configuration_changes[test/test_auth.py]
+FAILED tests/test_agent_repair_worker.py::test_worker_refuses_test_and_test_configuration_changes[conftest.py]
+FAILED tests/test_agent_repair_worker.py::test_worker_refuses_test_and_test_configuration_changes[pytest.ini]
+FAILED tests/test_agent_repair_worker.py::test_worker_refuses_test_and_test_configuration_changes[pyproject.toml]
+FAILED tests/test_agent_repair_worker.py::test_worker_refuses_test_and_test_configuration_changes[sitecustomize.py]
+FAILED tests/test_agent_repair_worker.py::test_worker_refuses_test_and_test_configuration_changes[module_test.py]
+FAILED tests/test_agent_repair_worker.py::test_worker_refuses_stale_base - co...
+FAILED tests/test_agent_repair_worker.py::test_worker_full_repair_path - core...
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_e2e_malicious_git_config_fsmonitor_is_not_executed
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_hooks_and_global_config_are_ignored
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_benign_checkout_config_preserves_git_functionality
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[core]\n\thooksPath = /tmp/evil\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[core]\n\tsshCommand = /tmp/evil\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[filter "x"]\n\tclean = /tmp/evil\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[include]\n\tpath = /tmp/evil.cfg\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[alias]\n\tst = !/tmp/evil\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[extensions]\n\tworktreeConfig = true\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[url "https://evil.invalid/"]\n\tinsteadOf = https://github.com/\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[url "https://evil.invalid/"]\n\tpushInsteadOf = https://github.com/\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[remote "origin"]\n\tpushurl = https://evil.invalid/r.git\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[remote "origin"]\n\tuploadpack = /tmp/evil\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[remote "origin"]\n\tproxy = http://evil.invalid:8080\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[remote "origin"]\n\tpromisor = true\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[extensions]\n\tpartialClone = origin\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[http "https://github.com/"]\n\textraheader = AUTHORIZATION: basic x\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[http]\n\tproxy = http://evil.invalid:8080\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[credential]\n\thelper = !/tmp/evil\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[core]\n\tgitProxy = /tmp/evil\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_repository_config_keys_fail_closed[[protocol]\n\tallow = always\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_untrusted_tests_run_in_disposable_copy_without_git_dir
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_e2e_repo_config_cannot_redirect_push_credential[[url "https://evil.invalid/"]\n\tinsteadOf = https://github.com/\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_e2e_repo_config_cannot_redirect_push_credential[[url "https://evil.invalid/"]\n\tpushInsteadOf = https://github.com/\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_e2e_repo_config_cannot_redirect_push_credential[[credential]\n\thelper = !/tmp/evil\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_e2e_repo_config_cannot_redirect_push_credential[[http]\n\tproxy = http://evil.invalid:8080\n]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_real_process_push_credential_not_observable_by_same_uid[success]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_real_process_push_credential_not_observable_by_same_uid[failure]
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_real_process_push_timeout_kills_git_and_closes_pipe
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_toctou_config_injected_after_vetting_does_not_execute_and_is_detected
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_toctou_residual_info_attributes_race_is_detected_not_prevented
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_toctou_concurrent_config_writer_never_executes_and_outcomes_are_bounded
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_trusted_workspace_assumption_rejects_shared_or_foreign_git_metadata
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_add_pathspecs_are_literal_not_globs
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_real_git_https_push_sends_credential_only_over_tls_and_never_exposes_it
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_real_git_https_helper_withholds_credential_for_unbound_host
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_publisher_masks_credential_echoed_by_git_and_drops_gh_token
+FAILED tests/test_b09_remediation_f1_f3_f5.py::test_f5_publisher_failed_push_exits_1_masked
+FAILED tests/test_capability_catalog.py::test_catalog_loads_registered_capabilities_and_edges
+FAILED tests/test_capability_catalog.py::test_catalog_edges_have_registered_endpoints
+FAILED tests/test_capability_catalog.py::test_missing_aios_local_manifest_fails_closed
+FAILED tests/test_central_workload_runner.py::test_runner_rejects_undeclared_adapter
+FAILED tests/test_central_workload_runner.py::test_runner_rejects_non_json_adapter
+FAILED tests/test_central_workload_runner.py::test_runner_accepts_pretty_json_python_adapter
+FAILED tests/test_central_workload_runner.py::test_runner_accepts_declared_shell_adapter
+FAILED tests/test_f6_f7_trusted_test_evidence.py::test_unsandboxed_run_is_never_attested
+FAILED tests/test_minimind_key_isolation.py::test_same_uid_workload_is_not_isolation
+FAILED tests/test_repair_agent.py::test_agent_repairs_then_tests - core.git_s...
+FAILED tests/test_repair_reconcile.py::test_load_effects_rejects_direct_unsigned_observed_state
+FAILED tests/test_repair_reconcile.py::test_repair_reconcile_rejects_self_attested_hmac_receipt_and_unsigned_pass
+FAILED tests/test_repository_patch_adapter.py::test_adapter_rejects_stale_base_before_register
+FAILED tests/test_repository_patch_adapter.py::test_adapter_requires_owned_dirty_paths
+FAILED tests/test_repository_patch_adapter.py::test_adapter_executes_atomic_provider_operation_and_emits_evidence
+FAILED tests/test_repository_patch_adapter.py::test_adapter_integrates_with_real_aios_runtime
+FAILED tests/test_repository_patch_adapter.py::test_worker_iterative_patches_remain_inside_aios_boundary
+FAILED tests/test_subprocess_env_call_sites.py::test_git_head_child_does_not_receive_deployment_secrets[AIOS_AUTHORITY_ATTESTATION_SECRET]
+FAILED tests/test_subprocess_env_call_sites.py::test_git_head_child_does_not_receive_deployment_secrets[AIOS_EVIDENCE_SIGNING_SECRET]
+FAILED tests/test_v1_workload_orchestration.py::test_registered_workload_executes_through_central_aios[try.research-yanhul/try-research_workload]
+FAILED tests/test_v1_workload_orchestration.py::test_registered_workload_executes_through_central_aios[android.assistant-yanhul/android-ai-assistant-software_device_workload]
+FAILED tests/test_v1_workload_orchestration.py::test_registered_workload_executes_through_central_aios[rx50.engineering-yanhul/RX50-hardware_engineering_workload]
+FAILED tests/test_workload_receipt_durability.py::test_terminal_receipt_is_reused_without_reexecuting_adapter
+73 failed, 1356 passed, 34 skipped, 1 warning in 286.88s (0:04:46)
