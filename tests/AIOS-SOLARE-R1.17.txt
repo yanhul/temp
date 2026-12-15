@@ -1,0 +1,4586 @@
+{
+  "schema": "AIOS-SOLARE-R1.17",
+  "purpose": "read-only env_profile authority and constructor call-site tracing",
+  "started": "2026-12-15T06:55:19.382563+00:00",
+  "finished": "2026-12-15T06:55:20.939319+00:00",
+  "repository": "yanhul/AIOS",
+  "target_pr": 199,
+  "root": "/home/container/aios-pr-checkouts/pr199",
+  "expected_sha": "ec87dac67c4af72766d360e57f1565a774a0bd35",
+  "commit_before": "ec87dac67c4af72766d360e57f1565a774a0bd35",
+  "commit_after": "ec87dac67c4af72766d360e57f1565a774a0bd35",
+  "git_status_before": "",
+  "git_status_after": "",
+  "commit_integrity": true,
+  "python_files_scanned": 220,
+  "parse_errors": [],
+  "skipped_large_files": [],
+  "relevant_files": [
+    {
+      "path": "adapters/bounded_process.py",
+      "parse": "OK",
+      "definitions": [
+        {
+          "name": "run_bounded",
+          "line": 415,
+          "arguments": [
+            "command",
+            "input",
+            "timeout",
+            "max_stdout_bytes",
+            "max_stderr_bytes",
+            "cwd",
+            "env",
+            "env_profile",
+            "provider_signing_grant",
+            "cleanup_grace_seconds"
+          ],
+          "defaults": {
+            "input": "None",
+            "cwd": "None",
+            "env": "None",
+            "env_profile": "\"untrusted\"",
+            "provider_signing_grant": "None",
+            "cleanup_grace_seconds": "DEFAULT_GRACE_SECONDS"
+          },
+          "context": [],
+          "local_flow": {
+            "local_flow_records": [
+              {
+                "kind": "assignment",
+                "line": 437,
+                "targets": [
+                  "child_env"
+                ],
+                "rhs_names": [
+                  "child_process_environment",
+                  "env",
+                  "env_profile"
+                ],
+                "rhs": "child_process_environment(env, profile=env_profile)"
+              },
+              {
+                "kind": "assignment",
+                "line": 459,
+                "targets": [
+                  "job"
+                ],
+                "rhs_names": [
+                  "_WindowsJob",
+                  "os"
+                ],
+                "rhs": "_WindowsJob() if os.name == \"nt\" else None"
+              },
+              {
+                "kind": "assignment",
+                "line": 444,
+                "targets": [
+                  "grant_payload"
+                ],
+                "rhs_names": [
+                  "json",
+                  "provider_signing_grant"
+                ],
+                "rhs": "json.dumps(\n            {provider_signing_grant.provider: provider_signing_grant.secret},\n            separators=(\",\", \":\"),\n        ).encode(\"utf-8\")"
+              },
+              {
+                "kind": "assignment",
+                "line": 456,
+                "targets": [
+                  "PROVIDER_SIGNING_GRANT_FD_ENV",
+                  "child_env",
+                  "grant_read_fd"
+                ],
+                "rhs_names": [
+                  "_prepare_grant_pipe",
+                  "grant_payload",
+                  "popen_extra"
+                ],
+                "rhs": "_prepare_grant_pipe(\n            grant_payload, popen_extra)"
+              },
+              {
+                "kind": "assignment",
+                "line": 461,
+                "targets": [
+                  "proc"
+                ],
+                "rhs_names": [
+                  "child_env",
+                  "command",
+                  "cwd",
+                  "input",
+                  "list",
+                  "popen_extra",
+                  "subprocess"
+                ],
+                "rhs": "subprocess.Popen(\n            list(command),\n            stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,\n            stdout=subprocess.PIPE,\n            stderr=subprocess.PIPE,\n            cwd=cwd,\n            env=child_env,\n            shell=False,\n            **popen_extra,\n        )"
+              }
+            ],
+            "env_profile_assignments": [],
+            "tracked_names": [
+              "PROVIDER_SIGNING_GRANT_FD_ENV",
+              "child_env",
+              "grant_payload",
+              "grant_read_fd",
+              "job",
+              "proc"
+            ]
+          }
+        }
+      ],
+      "calls": [
+        {
+          "line": 437,
+          "callee": "child_process_environment",
+          "keywords": {
+            "profile": "env_profile"
+          },
+          "positional_arguments": [
+            "env"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "run_bounded",
+              "line": 415
+            }
+          ]
+        },
+        {
+          "line": 107,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "_ps_table",
+              "line": 102
+            }
+          ]
+        }
+      ],
+      "profile_references": [
+        {
+          "name": "env_profile",
+          "line": 437,
+          "context": [
+            {
+              "type": "function",
+              "name": "run_bounded",
+              "line": 415
+            }
+          ]
+        }
+      ],
+      "external_input_references": []
+    },
+    {
+      "path": "adapters/process.py",
+      "parse": "OK",
+      "definitions": [
+        {
+          "class": "SubprocessAdapter",
+          "line": 23,
+          "constructor": null
+        }
+      ],
+      "calls": [
+        {
+          "line": 55,
+          "callee": "run_bounded",
+          "keywords": {
+            "env": "child_process_environment(profile=self.env_profile)",
+            "env_profile": "self.env_profile",
+            "provider_signing_grant": "self.signing_key_grant"
+          },
+          "positional_arguments": [
+            "list(self.command)"
+          ],
+          "context": [
+            {
+              "type": "class",
+              "name": "SubprocessAdapter",
+              "line": 23
+            },
+            {
+              "type": "function",
+              "name": "execute",
+              "line": 33
+            }
+          ]
+        },
+        {
+          "line": 61,
+          "callee": "child_process_environment",
+          "keywords": {
+            "profile": "self.env_profile"
+          },
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "class",
+              "name": "SubprocessAdapter",
+              "line": 23
+            },
+            {
+              "type": "function",
+              "name": "execute",
+              "line": 33
+            }
+          ]
+        }
+      ],
+      "profile_references": [
+        {
+          "name": "env_profile",
+          "line": 30,
+          "context": [
+            {
+              "type": "class",
+              "name": "SubprocessAdapter",
+              "line": 23
+            }
+          ]
+        },
+        {
+          "name": "env_profile",
+          "line": 62,
+          "context": [
+            {
+              "type": "class",
+              "name": "SubprocessAdapter",
+              "line": 23
+            },
+            {
+              "type": "function",
+              "name": "execute",
+              "line": 33
+            }
+          ]
+        },
+        {
+          "name": "env_profile",
+          "line": 61,
+          "context": [
+            {
+              "type": "class",
+              "name": "SubprocessAdapter",
+              "line": 23
+            },
+            {
+              "type": "function",
+              "name": "execute",
+              "line": 33
+            }
+          ]
+        }
+      ],
+      "external_input_references": []
+    },
+    {
+      "path": "adapters/minimind/runner.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 127,
+          "callee": "child_process_environment",
+          "keywords": {
+            "profile": "\"untrusted\""
+          },
+          "positional_arguments": [
+            "source"
+          ],
+          "context": [
+            {
+              "type": "class",
+              "name": "MiniMindAdapter",
+              "line": 91
+            },
+            {
+              "type": "function",
+              "name": "child_environment",
+              "line": 121
+            }
+          ]
+        },
+        {
+          "line": 151,
+          "callee": "run_bounded",
+          "keywords": {
+            "env": "env"
+          },
+          "positional_arguments": [
+            "command"
+          ],
+          "context": [
+            {
+              "type": "class",
+              "name": "MiniMindAdapter",
+              "line": 91
+            },
+            {
+              "type": "function",
+              "name": "execute",
+              "line": 129
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "parse": "OK",
+      "definitions": [
+        {
+          "name": "run_kit",
+          "line": 187,
+          "arguments": [
+            "request",
+            "timeout_seconds",
+            "max_output_bytes",
+            "max_receipt_bytes",
+            "env_profile"
+          ],
+          "defaults": {
+            "timeout_seconds": "DEFAULT_TIMEOUT_SECONDS",
+            "max_output_bytes": "DEFAULT_MAX_OUTPUT_BYTES",
+            "max_receipt_bytes": "DEFAULT_MAX_RECEIPT_BYTES",
+            "env_profile": "\"untrusted\""
+          },
+          "context": [],
+          "local_flow": {
+            "local_flow_records": [
+              {
+                "kind": "assignment",
+                "line": 197,
+                "targets": [
+                  "kit_root"
+                ],
+                "rhs_names": [
+                  "_canonical_dir",
+                  "request"
+                ],
+                "rhs": "_canonical_dir(request.kit_root, \"kit_root\")"
+              },
+              {
+                "kind": "assignment",
+                "line": 198,
+                "targets": [
+                  "input_dir"
+                ],
+                "rhs_names": [
+                  "_canonical_dir",
+                  "request"
+                ],
+                "rhs": "_canonical_dir(request.input_dir, \"input_dir\")"
+              },
+              {
+                "kind": "assignment",
+                "line": 199,
+                "targets": [
+                  "output_dir"
+                ],
+                "rhs_names": [
+                  "_canonical_dir",
+                  "request"
+                ],
+                "rhs": "_canonical_dir(request.output_dir, \"output_dir\")"
+              },
+              {
+                "kind": "assignment",
+                "line": 209,
+                "targets": [
+                  "output_dir_created"
+                ],
+                "rhs_names": [
+                  "_canonical_dir",
+                  "request"
+                ],
+                "rhs": "_canonical_dir(request.output_dir, \"output_dir\")"
+              },
+              {
+                "kind": "assignment",
+                "line": 213,
+                "targets": [
+                  "dir_fd",
+                  "identity"
+                ],
+                "rhs_names": [
+                  "_open_output_dir",
+                  "input_dir",
+                  "kit_root",
+                  "output_dir",
+                  "request"
+                ],
+                "rhs": "_open_output_dir(request.output_dir, output_dir, input_dir, kit_root)"
+              }
+            ],
+            "env_profile_assignments": [],
+            "tracked_names": [
+              "dir_fd",
+              "identity",
+              "input_dir",
+              "kit_root",
+              "output_dir",
+              "output_dir_created"
+            ]
+          }
+        },
+        {
+          "name": "_run_bound",
+          "line": 221,
+          "arguments": [
+            "request",
+            "dir_fd",
+            "identity",
+            "kit_root",
+            "input_dir",
+            "output_dir",
+            "timeout_seconds",
+            "max_output_bytes",
+            "max_receipt_bytes",
+            "env_profile"
+          ],
+          "defaults": {
+            "env_profile": "\"untrusted\""
+          },
+          "context": [],
+          "local_flow": {
+            "local_flow_records": [
+              {
+                "kind": "assignment",
+                "line": 260,
+                "targets": [
+                  "name"
+                ],
+                "rhs_names": [
+                  "SCHEMATIC_PHASE",
+                  "request"
+                ],
+                "rhs": "\"phase_receipt.json\" if request.phase == SCHEMATIC_PHASE else \"summary.json\""
+              },
+              {
+                "kind": "assignment",
+                "line": 231,
+                "targets": [
+                  "command"
+                ],
+                "rhs_names": [
+                  "entrypoint",
+                  "input_dir",
+                  "output_dir",
+                  "str",
+                  "sys"
+                ],
+                "rhs": "[\n            sys.executable, str(entrypoint), \"--phase\", \"schematic\",\n            \"--input\", str(input_dir), \"--output\", str(output_dir),\n        ]"
+              },
+              {
+                "kind": "assignment",
+                "line": 239,
+                "targets": [
+                  "command"
+                ],
+                "rhs_names": [
+                  "entrypoint",
+                  "input_dir",
+                  "output_dir",
+                  "request",
+                  "str",
+                  "sys"
+                ],
+                "rhs": "[\n            sys.executable, str(entrypoint),\n            \"--input\", str(input_dir), \"--output\", str(output_dir),\n            \"--max-retries\", str(request.max_retries),\n        ]"
+              },
+              {
+                "kind": "assignment",
+                "line": 251,
+                "targets": [
+                  "proc"
+                ],
+                "rhs_names": [
+                  "child_process_environment",
+                  "command",
+                  "env_profile",
+                  "max_output_bytes",
+                  "run_bounded",
+                  "timeout_seconds"
+                ],
+                "rhs": "run_bounded(command, timeout=timeout_seconds,\n                           max_stdout_bytes=max_output_bytes, max_stderr_bytes=max_output_bytes,\n                           env=child_process_environment(profile=env_profile),\n                           env_profile=env_profile)"
+              },
+              {
+                "kind": "assignment",
+                "line": 262,
+                "targets": [
+                  "receipt"
+                ],
+                "rhs_names": [
+                  "_read_receipt_at",
+                  "dir_fd",
+                  "max_receipt_bytes",
+                  "name"
+                ],
+                "rhs": "_read_receipt_at(dir_fd, name, max_receipt_bytes)"
+              },
+              {
+                "kind": "process_call",
+                "line": 251,
+                "callee": "run_bounded",
+                "keywords": {
+                  "env": "child_process_environment(profile=env_profile)",
+                  "env_profile": "env_profile"
+                }
+              },
+              {
+                "kind": "assignment",
+                "line": 264,
+                "targets": [
+                  "kind"
+                ],
+                "rhs_names": [
+                  "SCHEMATIC_PHASE",
+                  "request"
+                ],
+                "rhs": "\"schematic phase receipt\" if request.phase == SCHEMATIC_PHASE else \"terminal receipt\""
+              }
+            ],
+            "env_profile_assignments": [],
+            "tracked_names": [
+              "command",
+              "kind",
+              "name",
+              "proc",
+              "receipt"
+            ]
+          }
+        }
+      ],
+      "calls": [
+        {
+          "line": 215,
+          "callee": "_run_bound",
+          "keywords": {},
+          "positional_arguments": [
+            "request",
+            "dir_fd",
+            "identity",
+            "kit_root",
+            "input_dir",
+            "output_dir",
+            "timeout_seconds",
+            "max_output_bytes"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "run_kit",
+              "line": 187
+            }
+          ]
+        },
+        {
+          "line": 251,
+          "callee": "run_bounded",
+          "keywords": {
+            "env": "child_process_environment(profile=env_profile)",
+            "env_profile": "env_profile"
+          },
+          "positional_arguments": [
+            "command"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "_run_bound",
+              "line": 221
+            }
+          ]
+        },
+        {
+          "line": 303,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "request"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "main",
+              "line": 279
+            }
+          ]
+        },
+        {
+          "line": 253,
+          "callee": "child_process_environment",
+          "keywords": {
+            "profile": "env_profile"
+          },
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "_run_bound",
+              "line": 221
+            }
+          ]
+        }
+      ],
+      "profile_references": [
+        {
+          "name": "env_profile",
+          "line": 216,
+          "context": [
+            {
+              "type": "function",
+              "name": "run_kit",
+              "line": 187
+            }
+          ]
+        },
+        {
+          "name": "env_profile",
+          "line": 254,
+          "context": [
+            {
+              "type": "function",
+              "name": "_run_bound",
+              "line": 221
+            }
+          ]
+        },
+        {
+          "name": "env_profile",
+          "line": 253,
+          "context": [
+            {
+              "type": "function",
+              "name": "_run_bound",
+              "line": 221
+            }
+          ]
+        }
+      ],
+      "external_input_references": []
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "parse": "OK",
+      "definitions": [
+        {
+          "class": "KicadAdapter",
+          "line": 51,
+          "constructor": null
+        }
+      ],
+      "calls": [
+        {
+          "line": 167,
+          "callee": "run_bounded",
+          "keywords": {
+            "env": "child_process_environment(profile=self.env_profile)",
+            "env_profile": "self.env_profile"
+          },
+          "positional_arguments": [
+            "command"
+          ],
+          "context": [
+            {
+              "type": "class",
+              "name": "KicadAdapter",
+              "line": 51
+            },
+            {
+              "type": "function",
+              "name": "execute",
+              "line": 95
+            }
+          ]
+        },
+        {
+          "line": 172,
+          "callee": "child_process_environment",
+          "keywords": {
+            "profile": "self.env_profile"
+          },
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "class",
+              "name": "KicadAdapter",
+              "line": 51
+            },
+            {
+              "type": "function",
+              "name": "execute",
+              "line": 95
+            }
+          ]
+        }
+      ],
+      "profile_references": [
+        {
+          "name": "env_profile",
+          "line": 63,
+          "context": [
+            {
+              "type": "class",
+              "name": "KicadAdapter",
+              "line": 51
+            }
+          ]
+        },
+        {
+          "name": "env_profile",
+          "line": 173,
+          "context": [
+            {
+              "type": "class",
+              "name": "KicadAdapter",
+              "line": 51
+            },
+            {
+              "type": "function",
+              "name": "execute",
+              "line": 95
+            }
+          ]
+        },
+        {
+          "name": "env_profile",
+          "line": 172,
+          "context": [
+            {
+              "type": "class",
+              "name": "KicadAdapter",
+              "line": 51
+            },
+            {
+              "type": "function",
+              "name": "execute",
+              "line": 95
+            }
+          ]
+        }
+      ],
+      "external_input_references": []
+    },
+    {
+      "path": "research/absorption_verifier.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 37,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "run_independent_tests",
+              "line": 32
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "research/absorption_repair.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 23,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "_tests",
+              "line": 21
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "core/process_env.py",
+      "parse": "OK",
+      "definitions": [
+        {
+          "name": "child_process_environment",
+          "line": 63,
+          "arguments": [
+            "env",
+            "profile",
+            "platform_name"
+          ],
+          "defaults": {
+            "env": "None",
+            "profile": "\"untrusted\"",
+            "platform_name": "None"
+          },
+          "context": [],
+          "local_flow": {
+            "local_flow_records": [],
+            "env_profile_assignments": [],
+            "tracked_names": []
+          }
+        }
+      ],
+      "calls": [],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "parse": "OK",
+      "definitions": [
+        {
+          "name": "__init__",
+          "line": 184,
+          "arguments": [
+            "self",
+            "cli_path",
+            "state_path",
+            "human_identity",
+            "governance",
+            "python",
+            "env_profile"
+          ],
+          "defaults": {
+            "python": "sys.executable",
+            "env_profile": "\"untrusted\""
+          },
+          "context": [
+            {
+              "type": "class",
+              "name": "GatewayCLITransport",
+              "line": 176
+            }
+          ],
+          "local_flow": {
+            "local_flow_records": [],
+            "env_profile_assignments": [],
+            "tracked_names": []
+          }
+        }
+      ],
+      "calls": [
+        {
+          "line": 201,
+          "callee": "child_process_environment",
+          "keywords": {
+            "profile": "self.env_profile"
+          },
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "class",
+              "name": "GatewayCLITransport",
+              "line": 176
+            },
+            {
+              "type": "function",
+              "name": "request",
+              "line": 199
+            }
+          ]
+        }
+      ],
+      "profile_references": [
+        {
+          "name": "env_profile",
+          "line": 197,
+          "context": [
+            {
+              "type": "class",
+              "name": "GatewayCLITransport",
+              "line": 176
+            },
+            {
+              "type": "function",
+              "name": "__init__",
+              "line": 184
+            }
+          ]
+        },
+        {
+          "name": "env_profile",
+          "line": 197,
+          "context": [
+            {
+              "type": "class",
+              "name": "GatewayCLITransport",
+              "line": 176
+            },
+            {
+              "type": "function",
+              "name": "__init__",
+              "line": 184
+            }
+          ]
+        },
+        {
+          "name": "env_profile",
+          "line": 201,
+          "context": [
+            {
+              "type": "class",
+              "name": "GatewayCLITransport",
+              "line": 176
+            },
+            {
+              "type": "function",
+              "name": "request",
+              "line": 199
+            }
+          ]
+        }
+      ],
+      "external_input_references": []
+    },
+    {
+      "path": "core/git_safe.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 179,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "git_environment",
+              "line": 178
+            }
+          ]
+        },
+        {
+          "line": 206,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "_require_git_version",
+              "line": 202
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "core/trusted_test_evidence.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 285,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "run_pytest_with_oracle",
+              "line": 259
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "tests/test_subprocess_env_call_sites.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 248,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_minimind_adapter_still_runs_as_a_script",
+              "line": 242
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 103,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", script]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_descendant_holding_stdout_after_normal_exit_is_reaped",
+              "line": 99
+            }
+          ]
+        },
+        {
+          "line": 166,
+          "callee": "SubprocessAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_cleanup_status_durably_retained_in_effect",
+              "line": 164
+            }
+          ]
+        },
+        {
+          "line": 195,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", script]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_windows_normal_exit_reaps_pipe_holding_descendant",
+              "line": 191
+            }
+          ]
+        },
+        {
+          "line": 261,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_valid_fresh_receipt_accepted",
+              "line": 259
+            }
+          ]
+        },
+        {
+          "line": 61,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", f\"import sys\\nwhile True: sys.{stream}.write('x'*65536)\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_overflow_kills_tree_and_retains_cleanup",
+              "line": 58
+            }
+          ]
+        },
+        {
+          "line": 74,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", script]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_overflow_from_grandchild_kills_grandchild",
+              "line": 70
+            }
+          ]
+        },
+        {
+          "line": 90,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", script + \"\\n\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_timeout_kills_child_and_grandchild",
+              "line": 82
+            }
+          ]
+        },
+        {
+          "line": 138,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", \"import time; time.sleep(60)\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_cleanup_failure_is_reported_and_original_error_preserved",
+              "line": 132
+            }
+          ]
+        },
+        {
+          "line": 149,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", \"print('ok')\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_unverifiable_cleanup_is_unknown_and_fails_closed",
+              "line": 146
+            }
+          ]
+        },
+        {
+          "line": 159,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", \"import time; time.sleep(3)\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_cleanup_exception_never_masks_and_is_unknown",
+              "line": 153
+            }
+          ]
+        },
+        {
+          "line": 182,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", script]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_windows_job_object_kills_and_verifies_grandchild",
+              "line": 178
+            }
+          ]
+        },
+        {
+          "line": 227,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_output_overlap_rejected",
+              "line": 214
+            }
+          ]
+        },
+        {
+          "line": 234,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_dotdot_traversal_into_input_rejected",
+              "line": 231
+            }
+          ]
+        },
+        {
+          "line": 271,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_stale_receipt_never_accepted",
+              "line": 265
+            }
+          ]
+        },
+        {
+          "line": 282,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_stale_symlink_receipt_removed_without_touching_target",
+              "line": 275
+            }
+          ]
+        },
+        {
+          "line": 289,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_oversized_receipt_rejected",
+              "line": 286
+            }
+          ]
+        },
+        {
+          "line": 296,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_malformed_or_schema_invalid_receipt_rejected",
+              "line": 293
+            }
+          ]
+        },
+        {
+          "line": 305,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_receipt_symlink_written_by_kit_rejected",
+              "line": 300
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_output_dir_swapped_during_execution_rejected",
+              "line": 309
+            }
+          ]
+        },
+        {
+          "line": 326,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_native_platform_without_dirfd_fails_closed",
+              "line": 323
+            }
+          ]
+        },
+        {
+          "line": 117,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", script]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_escaped_descendant_holding_pipe_fails_closed_without_hanging",
+              "line": 111
+            }
+          ]
+        },
+        {
+          "line": 246,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "bad"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_symlinked_output_into_input_or_kit_rejected",
+              "line": 238
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 184,
+          "callee": "run_bounded",
+          "keywords": {
+            "provider_signing_grant": "_grant(monkeypatch)"
+          },
+          "positional_arguments": [
+            "[sys.executable, \"-c\", code]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "_run_child",
+              "line": 181
+            }
+          ]
+        },
+        {
+          "line": 228,
+          "callee": "run_bounded",
+          "keywords": {
+            "provider_signing_grant": "_grant(monkeypatch)"
+          },
+          "positional_arguments": [
+            "[sys.executable, \"-c\", code]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f3_consuming_child_becomes_nondumpable",
+              "line": 220
+            }
+          ]
+        },
+        {
+          "line": 75,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [
+            "{\"PATH\": \"/usr/bin\"}"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f1_spawn_fails_closed_when_nondumpable_cannot_be_established",
+              "line": 68
+            }
+          ]
+        },
+        {
+          "line": 77,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", \"print(1)\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f1_spawn_fails_closed_when_nondumpable_cannot_be_established",
+              "line": 68
+            }
+          ]
+        },
+        {
+          "line": 120,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [
+            "{\"PATH\": \"x\", \"AIOS_ACCEPT_UNPROTECTED_PARENT_ENVIRON\": \"1\"}"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f1_risk_acceptance_flag_is_not_forwarded_to_children",
+              "line": 117
+            }
+          ]
+        },
+        {
+          "line": 132,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", \"print(1)\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f1_native_non_linux_spawn_refused_without_risk_acceptance",
+              "line": 125
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 131,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_kicad_provider_runs_through_aios_authority_and_receipt_boundary",
+              "line": 128
+            }
+          ]
+        },
+        {
+          "line": 247,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_adapter_rejects_invalid_resource_bounds",
+              "line": 245
+            }
+          ]
+        },
+        {
+          "line": 268,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_adapter_identity_is_fixed_to_governed_capability",
+              "line": 266
+            }
+          ]
+        },
+        {
+          "line": 229,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_real_cli_timeout_through_aios_is_unknown_not_success",
+              "line": 216
+            }
+          ]
+        },
+        {
+          "line": 284,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_real_kicad_cli_invocation_is_observed_without_quality_promotion",
+              "line": 272
+            }
+          ]
+        },
+        {
+          "line": 37,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_project_inspect_returns_bound_receipt_without_subprocess",
+              "line": 34
+            }
+          ]
+        },
+        {
+          "line": 50,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_rejects_attempt_binding_mismatch",
+              "line": 47
+            }
+          ]
+        },
+        {
+          "line": 56,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_rejects_operation_outside_allowlist",
+              "line": 53
+            }
+          ]
+        },
+        {
+          "line": 65,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_rejects_project_outside_workspace",
+              "line": 59
+            }
+          ]
+        },
+        {
+          "line": 82,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_erc_reports_process_observation_not_quality_pass",
+              "line": 68
+            }
+          ]
+        },
+        {
+          "line": 96,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_nonzero_cli_exit_is_observed_failure",
+              "line": 88
+            }
+          ]
+        },
+        {
+          "line": 258,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_zero_exit_without_report_is_observed_failure",
+              "line": 250
+            }
+          ]
+        },
+        {
+          "line": 190,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_source_mutation_during_cli_is_rejected",
+              "line": 174
+            }
+          ]
+        },
+        {
+          "line": 202,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_cli_output_limit_fails_closed",
+              "line": 193
+            }
+          ]
+        },
+        {
+          "line": 211,
+          "callee": "KicadAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_missing_cli_fails_closed_without_receipt",
+              "line": 207
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 236,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", \"import sys\\nwhile True: sys.stdout.write('x'*65536)\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_stdout_flood_is_killed_before_buffering_everything",
+              "line": 233
+            }
+          ]
+        },
+        {
+          "line": 244,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", \"import sys\\nwhile True: sys.stderr.write('x'*65536)\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_stderr_is_capped_too",
+              "line": 242
+            }
+          ]
+        },
+        {
+          "line": 257,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", script]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f05_timeout_kills_process_tree",
+              "line": 250
+            }
+          ]
+        },
+        {
+          "line": 285,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_pcb_adapter_times_out",
+              "line": 282
+            }
+          ]
+        },
+        {
+          "line": 291,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_pcb_adapter_caps_output",
+              "line": 288
+            }
+          ]
+        },
+        {
+          "line": 299,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "bad"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_f06_pcb_adapter_rejects_output_inside_input",
+              "line": 294
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 87,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_receipt_is_read_through_dir_fd_not_by_path",
+              "line": 74
+            }
+          ]
+        },
+        {
+          "line": 55,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_forged_receipt_in_replacement_real_directory_rejected",
+              "line": 49
+            }
+          ]
+        },
+        {
+          "line": 71,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_replacement_immediately_before_receipt_open_rejected",
+              "line": 58
+            }
+          ]
+        },
+        {
+          "line": 102,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_replacement_immediately_after_initial_identity_verification_rejected",
+              "line": 91
+            }
+          ]
+        },
+        {
+          "line": 107,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req2"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_replacement_immediately_after_initial_identity_verification_rejected",
+              "line": 91
+            }
+          ]
+        },
+        {
+          "line": 127,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_output_replaced_by_symlink_into_input_after_validation_rejected",
+              "line": 110
+            }
+          ]
+        },
+        {
+          "line": 160,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_receipt_file_replacement_before_open_rejected",
+              "line": 133
+            }
+          ]
+        },
+        {
+          "line": 170,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_stale_symlink_receipt_removed_relative_to_dir_fd",
+              "line": 163
+            }
+          ]
+        },
+        {
+          "line": 206,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_platform_without_dirfd_support_fails_closed",
+              "line": 202
+            }
+          ]
+        },
+        {
+          "line": 195,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_concurrent_directory_replacement_never_accepts_forged_receipt",
+              "line": 174
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 90,
+          "callee": "run_bounded",
+          "keywords": {},
+          "positional_arguments": [
+            "[sys.executable, \"-c\", code]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_real_child_process_cannot_read_parent_credentials",
+              "line": 83
+            }
+          ]
+        },
+        {
+          "line": 113,
+          "callee": "run_bounded",
+          "keywords": {
+            "env": "supplied"
+          },
+          "positional_arguments": [
+            "[sys.executable, \"-c\", \"import json,os; print(json.dumps(dict(os.environ)))\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_explicit_env_cannot_reintroduce_credentials",
+              "line": 103
+            }
+          ]
+        },
+        {
+          "line": 149,
+          "callee": "SubprocessAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_subprocess_adapter_child_does_not_receive_provider_key",
+              "line": 131
+            }
+          ]
+        },
+        {
+          "line": 224,
+          "callee": "run_bounded",
+          "keywords": {
+            "provider_signing_grant": "grant"
+          },
+          "positional_arguments": [
+            "[sys.executable, \"-c\", code]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_signing_grant_is_explicit_and_provider_scoped",
+              "line": 197
+            }
+          ]
+        },
+        {
+          "line": 255,
+          "callee": "SubprocessAdapter",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_signing_grant_rejects_mismatched_adapter_identity",
+              "line": 239
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [
+            "source"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_allowlist_does_not_mutate_caller_mapping",
+              "line": 11
+            }
+          ]
+        },
+        {
+          "line": 60,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [
+            "source"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_posix_allowlist_excludes_unknown_and_sensitive_values",
+              "line": 47
+            }
+          ]
+        },
+        {
+          "line": 76,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [
+            "source"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_windows_allowlist_is_case_insensitive_and_drops_secrets_and_hooks",
+              "line": 68
+            }
+          ]
+        },
+        {
+          "line": 161,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [
+            "[\"PATH=/usr/bin\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_environment_mapping_must_be_a_mapping",
+              "line": 158
+            }
+          ]
+        },
+        {
+          "line": 271,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [
+            "source"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_internal_test_profile_adds_only_the_non_sensitive_probe_path",
+              "line": 264
+            }
+          ]
+        },
+        {
+          "line": 272,
+          "callee": "child_process_environment",
+          "keywords": {
+            "profile": "\"internal_test\""
+          },
+          "positional_arguments": [
+            "source"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_internal_test_profile_adds_only_the_non_sensitive_probe_path",
+              "line": 264
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 48,
+          "callee": "SubprocessAdapter",
+          "keywords": {},
+          "positional_arguments": [
+            "\"process-provider\"",
+            "[sys.executable, \"-c\", code]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_subprocess_adapter_returns_bound_receipt",
+              "line": 41
+            }
+          ]
+        },
+        {
+          "line": 56,
+          "callee": "SubprocessAdapter",
+          "keywords": {},
+          "positional_arguments": [
+            "\"process-provider\"",
+            "[sys.executable, \"-c\", \"print('not-json')\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_subprocess_malformed_output_becomes_unknown",
+              "line": 54
+            }
+          ]
+        },
+        {
+          "line": 65,
+          "callee": "SubprocessAdapter",
+          "keywords": {},
+          "positional_arguments": [
+            "\"process-provider\"",
+            "[sys.executable, \"-c\", code]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_subprocess_timeout_becomes_unknown",
+              "line": 62
+            }
+          ]
+        },
+        {
+          "line": 74,
+          "callee": "SubprocessAdapter",
+          "keywords": {},
+          "positional_arguments": [
+            "\"process-provider\"",
+            "[sys.executable, \"-c\", code]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_subprocess_output_limit_becomes_unknown",
+              "line": 71
+            }
+          ]
+        },
+        {
+          "line": 84,
+          "callee": "SubprocessAdapter",
+          "keywords": {},
+          "positional_arguments": [
+            "\"process-provider\"",
+            "[sys.executable, \"-c\", code, \"literal;not;a;shell;command\"]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_subprocess_command_is_not_shell_interpolated",
+              "line": 80
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "tests/test_pcb_eda_adapter.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 62,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "request"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_adapter_runs_schematic_phase_and_validates_phase_receipt",
+              "line": 39
+            }
+          ]
+        },
+        {
+          "line": 89,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "request"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_adapter_rejects_pass_receipt_if_provider_exits_nonzero",
+              "line": 68
+            }
+          ]
+        },
+        {
+          "line": 109,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "request"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_adapter_blocks_missing_schematic_receipt",
+              "line": 92
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 106,
+          "callee": "run_bounded",
+          "keywords": {
+            "env": "None",
+            "env_profile": "\"internal_test\""
+          },
+          "positional_arguments": [
+            "[sys.executable, sandbox[\"probe\"]]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_run_bounded_inherits_secrets",
+              "line": 103
+            }
+          ]
+        },
+        {
+          "line": 127,
+          "callee": "run_bounded",
+          "keywords": {
+            "env": "explicit",
+            "env_profile": "\"internal_test\""
+          },
+          "positional_arguments": [
+            "[sys.executable, sandbox[\"probe\"]]"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_run_bounded_scrubs_explicit_environment",
+              "line": 122
+            }
+          ]
+        },
+        {
+          "line": 142,
+          "callee": "SubprocessAdapter",
+          "keywords": {
+            "env_profile": "\"internal_test\""
+          },
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_site1_subprocess_adapter",
+              "line": 139
+            }
+          ]
+        },
+        {
+          "line": 322,
+          "callee": "KicadAdapter",
+          "keywords": {
+            "env_profile": "\"internal_test\""
+          },
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_kicad_cli_child_environment_is_scrubbed",
+              "line": 306
+            }
+          ]
+        },
+        {
+          "line": 371,
+          "callee": "run_kit",
+          "keywords": {
+            "env_profile": "\"internal_test\""
+          },
+          "positional_arguments": [
+            "request"
+          ],
+          "context": [
+            {
+              "type": "function",
+              "name": "test_pcb_eda_kit_child_environment_is_scrubbed",
+              "line": 335
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "scripts/check_minimind_capability.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 31,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "main",
+              "line": 21
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "scripts/product_e2e_durable_crash_recovery.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 123,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "main",
+              "line": 111
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "scripts/run_3_workload_conformance.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 30,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "run_one",
+              "line": 23
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "scripts/run_pcb_eda_durable.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 136,
+          "callee": "run_kit",
+          "keywords": {},
+          "positional_arguments": [
+            "req"
+          ],
+          "context": [
+            {
+              "type": "class",
+              "name": "PcbExecutor",
+              "line": 95
+            },
+            {
+              "type": "function",
+              "name": "act",
+              "line": 106
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "scripts/run_pcb_eda_schematic_durable.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 52,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "workload_identity",
+              "line": 45
+            }
+          ]
+        },
+        {
+          "line": 118,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "class",
+              "name": "Executor",
+              "line": 98
+            },
+            {
+              "type": "function",
+              "name": "act",
+              "line": 108
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "scripts/ci_repair_run_trusted_tests.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 150,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "main",
+              "line": 57
+            }
+          ]
+        },
+        {
+          "line": 176,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "main",
+              "line": 57
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "scripts/run_workload_adapter.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 221,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "main",
+              "line": 110
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    },
+    {
+      "path": "scripts/test_audit_gate.py",
+      "parse": "OK",
+      "definitions": [],
+      "calls": [
+        {
+          "line": 41,
+          "callee": "child_process_environment",
+          "keywords": {},
+          "positional_arguments": [],
+          "context": [
+            {
+              "type": "function",
+              "name": "git_files",
+              "line": 36
+            }
+          ]
+        }
+      ],
+      "profile_references": [],
+      "external_input_references": []
+    }
+  ],
+  "call_site_index": [
+    {
+      "path": "adapters/bounded_process.py",
+      "line": 437,
+      "callee": "child_process_environment",
+      "keywords": {
+        "profile": "env_profile"
+      },
+      "positional_arguments": [
+        "env"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "run_bounded",
+          "line": 415
+        }
+      ]
+    },
+    {
+      "path": "adapters/bounded_process.py",
+      "line": 107,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "_ps_table",
+          "line": 102
+        }
+      ]
+    },
+    {
+      "path": "adapters/process.py",
+      "line": 55,
+      "callee": "run_bounded",
+      "keywords": {
+        "env": "child_process_environment(profile=self.env_profile)",
+        "env_profile": "self.env_profile",
+        "provider_signing_grant": "self.signing_key_grant"
+      },
+      "positional_arguments": [
+        "list(self.command)"
+      ],
+      "context": [
+        {
+          "type": "class",
+          "name": "SubprocessAdapter",
+          "line": 23
+        },
+        {
+          "type": "function",
+          "name": "execute",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "path": "adapters/process.py",
+      "line": 61,
+      "callee": "child_process_environment",
+      "keywords": {
+        "profile": "self.env_profile"
+      },
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "class",
+          "name": "SubprocessAdapter",
+          "line": 23
+        },
+        {
+          "type": "function",
+          "name": "execute",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "path": "adapters/minimind/runner.py",
+      "line": 127,
+      "callee": "child_process_environment",
+      "keywords": {
+        "profile": "\"untrusted\""
+      },
+      "positional_arguments": [
+        "source"
+      ],
+      "context": [
+        {
+          "type": "class",
+          "name": "MiniMindAdapter",
+          "line": 91
+        },
+        {
+          "type": "function",
+          "name": "child_environment",
+          "line": 121
+        }
+      ]
+    },
+    {
+      "path": "adapters/minimind/runner.py",
+      "line": 151,
+      "callee": "run_bounded",
+      "keywords": {
+        "env": "env"
+      },
+      "positional_arguments": [
+        "command"
+      ],
+      "context": [
+        {
+          "type": "class",
+          "name": "MiniMindAdapter",
+          "line": 91
+        },
+        {
+          "type": "function",
+          "name": "execute",
+          "line": 129
+        }
+      ]
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 215,
+      "callee": "_run_bound",
+      "keywords": {},
+      "positional_arguments": [
+        "request",
+        "dir_fd",
+        "identity",
+        "kit_root",
+        "input_dir",
+        "output_dir",
+        "timeout_seconds",
+        "max_output_bytes"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "run_kit",
+          "line": 187
+        }
+      ]
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 251,
+      "callee": "run_bounded",
+      "keywords": {
+        "env": "child_process_environment(profile=env_profile)",
+        "env_profile": "env_profile"
+      },
+      "positional_arguments": [
+        "command"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "_run_bound",
+          "line": 221
+        }
+      ]
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 303,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "request"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "main",
+          "line": 279
+        }
+      ]
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "line": 253,
+      "callee": "child_process_environment",
+      "keywords": {
+        "profile": "env_profile"
+      },
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "_run_bound",
+          "line": 221
+        }
+      ]
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "line": 167,
+      "callee": "run_bounded",
+      "keywords": {
+        "env": "child_process_environment(profile=self.env_profile)",
+        "env_profile": "self.env_profile"
+      },
+      "positional_arguments": [
+        "command"
+      ],
+      "context": [
+        {
+          "type": "class",
+          "name": "KicadAdapter",
+          "line": 51
+        },
+        {
+          "type": "function",
+          "name": "execute",
+          "line": 95
+        }
+      ]
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "line": 172,
+      "callee": "child_process_environment",
+      "keywords": {
+        "profile": "self.env_profile"
+      },
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "class",
+          "name": "KicadAdapter",
+          "line": 51
+        },
+        {
+          "type": "function",
+          "name": "execute",
+          "line": 95
+        }
+      ]
+    },
+    {
+      "path": "research/absorption_verifier.py",
+      "line": 37,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "run_independent_tests",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "path": "research/absorption_repair.py",
+      "line": 23,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "_tests",
+          "line": 21
+        }
+      ]
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "line": 201,
+      "callee": "child_process_environment",
+      "keywords": {
+        "profile": "self.env_profile"
+      },
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "class",
+          "name": "GatewayCLITransport",
+          "line": 176
+        },
+        {
+          "type": "function",
+          "name": "request",
+          "line": 199
+        }
+      ]
+    },
+    {
+      "path": "core/git_safe.py",
+      "line": 179,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "git_environment",
+          "line": 178
+        }
+      ]
+    },
+    {
+      "path": "core/git_safe.py",
+      "line": 206,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "_require_git_version",
+          "line": 202
+        }
+      ]
+    },
+    {
+      "path": "core/trusted_test_evidence.py",
+      "line": 285,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "run_pytest_with_oracle",
+          "line": 259
+        }
+      ]
+    },
+    {
+      "path": "tests/test_subprocess_env_call_sites.py",
+      "line": 248,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_minimind_adapter_still_runs_as_a_script",
+          "line": 242
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 103,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", script]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_descendant_holding_stdout_after_normal_exit_is_reaped",
+          "line": 99
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 166,
+      "callee": "SubprocessAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_cleanup_status_durably_retained_in_effect",
+          "line": 164
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 195,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", script]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_windows_normal_exit_reaps_pipe_holding_descendant",
+          "line": 191
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 261,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_valid_fresh_receipt_accepted",
+          "line": 259
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 61,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", f\"import sys\\nwhile True: sys.{stream}.write('x'*65536)\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_overflow_kills_tree_and_retains_cleanup",
+          "line": 58
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 74,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", script]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_overflow_from_grandchild_kills_grandchild",
+          "line": 70
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 90,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", script + \"\\n\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_timeout_kills_child_and_grandchild",
+          "line": 82
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 138,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", \"import time; time.sleep(60)\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_cleanup_failure_is_reported_and_original_error_preserved",
+          "line": 132
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 149,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", \"print('ok')\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_unverifiable_cleanup_is_unknown_and_fails_closed",
+          "line": 146
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 159,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", \"import time; time.sleep(3)\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_cleanup_exception_never_masks_and_is_unknown",
+          "line": 153
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 182,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", script]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_windows_job_object_kills_and_verifies_grandchild",
+          "line": 178
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 227,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_output_overlap_rejected",
+          "line": 214
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 234,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_dotdot_traversal_into_input_rejected",
+          "line": 231
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 271,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_stale_receipt_never_accepted",
+          "line": 265
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 282,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_stale_symlink_receipt_removed_without_touching_target",
+          "line": 275
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 289,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_oversized_receipt_rejected",
+          "line": 286
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 296,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_malformed_or_schema_invalid_receipt_rejected",
+          "line": 293
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 305,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_receipt_symlink_written_by_kit_rejected",
+          "line": 300
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 318,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_output_dir_swapped_during_execution_rejected",
+          "line": 309
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 326,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_native_platform_without_dirfd_fails_closed",
+          "line": 323
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 117,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", script]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_escaped_descendant_holding_pipe_fails_closed_without_hanging",
+          "line": 111
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f05_f06_closure.py",
+      "line": 246,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "bad"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_symlinked_output_into_input_or_kit_rejected",
+          "line": 238
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 184,
+      "callee": "run_bounded",
+      "keywords": {
+        "provider_signing_grant": "_grant(monkeypatch)"
+      },
+      "positional_arguments": [
+        "[sys.executable, \"-c\", code]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "_run_child",
+          "line": 181
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 228,
+      "callee": "run_bounded",
+      "keywords": {
+        "provider_signing_grant": "_grant(monkeypatch)"
+      },
+      "positional_arguments": [
+        "[sys.executable, \"-c\", code]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f3_consuming_child_becomes_nondumpable",
+          "line": 220
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 75,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [
+        "{\"PATH\": \"/usr/bin\"}"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f1_spawn_fails_closed_when_nondumpable_cannot_be_established",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 77,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", \"print(1)\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f1_spawn_fails_closed_when_nondumpable_cannot_be_established",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 120,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [
+        "{\"PATH\": \"x\", \"AIOS_ACCEPT_UNPROTECTED_PARENT_ENVIRON\": \"1\"}"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f1_risk_acceptance_flag_is_not_forwarded_to_children",
+          "line": 117
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_remediation_f1_f3_f5.py",
+      "line": 132,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", \"print(1)\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f1_native_non_linux_spawn_refused_without_risk_acceptance",
+          "line": 125
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 131,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_kicad_provider_runs_through_aios_authority_and_receipt_boundary",
+          "line": 128
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 247,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_adapter_rejects_invalid_resource_bounds",
+          "line": 245
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 268,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_adapter_identity_is_fixed_to_governed_capability",
+          "line": 266
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 229,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_real_cli_timeout_through_aios_is_unknown_not_success",
+          "line": 216
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 284,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_real_kicad_cli_invocation_is_observed_without_quality_promotion",
+          "line": 272
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 37,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_project_inspect_returns_bound_receipt_without_subprocess",
+          "line": 34
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 50,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_rejects_attempt_binding_mismatch",
+          "line": 47
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 56,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_rejects_operation_outside_allowlist",
+          "line": 53
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 65,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_rejects_project_outside_workspace",
+          "line": 59
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 82,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_erc_reports_process_observation_not_quality_pass",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 96,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_nonzero_cli_exit_is_observed_failure",
+          "line": 88
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 258,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_zero_exit_without_report_is_observed_failure",
+          "line": 250
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 190,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_source_mutation_during_cli_is_rejected",
+          "line": 174
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 202,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_cli_output_limit_fails_closed",
+          "line": 193
+        }
+      ]
+    },
+    {
+      "path": "tests/test_kicad_adapter.py",
+      "line": 211,
+      "callee": "KicadAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_missing_cli_fails_closed_without_receipt",
+          "line": 207
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "line": 236,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", \"import sys\\nwhile True: sys.stdout.write('x'*65536)\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_stdout_flood_is_killed_before_buffering_everything",
+          "line": 233
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "line": 244,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", \"import sys\\nwhile True: sys.stderr.write('x'*65536)\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_stderr_is_capped_too",
+          "line": 242
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "line": 257,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", script]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f05_timeout_kills_process_tree",
+          "line": 250
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "line": 285,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_pcb_adapter_times_out",
+          "line": 282
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "line": 291,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_pcb_adapter_caps_output",
+          "line": 288
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_p1_p2_hardening.py",
+      "line": 299,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "bad"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_f06_pcb_adapter_rejects_output_inside_input",
+          "line": 294
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "line": 87,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_receipt_is_read_through_dir_fd_not_by_path",
+          "line": 74
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "line": 55,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_forged_receipt_in_replacement_real_directory_rejected",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "line": 71,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_replacement_immediately_before_receipt_open_rejected",
+          "line": 58
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "line": 102,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_replacement_immediately_after_initial_identity_verification_rejected",
+          "line": 91
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "line": 107,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req2"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_replacement_immediately_after_initial_identity_verification_rejected",
+          "line": 91
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "line": 127,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_output_replaced_by_symlink_into_input_after_validation_rejected",
+          "line": 110
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "line": 160,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_receipt_file_replacement_before_open_rejected",
+          "line": 133
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "line": 170,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_stale_symlink_receipt_removed_relative_to_dir_fd",
+          "line": 163
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "line": 206,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_platform_without_dirfd_support_fails_closed",
+          "line": 202
+        }
+      ]
+    },
+    {
+      "path": "tests/test_audit_f06_dirfd.py",
+      "line": 195,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_concurrent_directory_replacement_never_accepts_forged_receipt",
+          "line": 174
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 90,
+      "callee": "run_bounded",
+      "keywords": {},
+      "positional_arguments": [
+        "[sys.executable, \"-c\", code]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_real_child_process_cannot_read_parent_credentials",
+          "line": 83
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 113,
+      "callee": "run_bounded",
+      "keywords": {
+        "env": "supplied"
+      },
+      "positional_arguments": [
+        "[sys.executable, \"-c\", \"import json,os; print(json.dumps(dict(os.environ)))\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_explicit_env_cannot_reintroduce_credentials",
+          "line": 103
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 149,
+      "callee": "SubprocessAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_subprocess_adapter_child_does_not_receive_provider_key",
+          "line": 131
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 224,
+      "callee": "run_bounded",
+      "keywords": {
+        "provider_signing_grant": "grant"
+      },
+      "positional_arguments": [
+        "[sys.executable, \"-c\", code]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_signing_grant_is_explicit_and_provider_scoped",
+          "line": 197
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 255,
+      "callee": "SubprocessAdapter",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_signing_grant_rejects_mismatched_adapter_identity",
+          "line": 239
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 23,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [
+        "source"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_allowlist_does_not_mutate_caller_mapping",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 60,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [
+        "source"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_posix_allowlist_excludes_unknown_and_sensitive_values",
+          "line": 47
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 76,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [
+        "source"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_windows_allowlist_is_case_insensitive_and_drops_secrets_and_hooks",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 161,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [
+        "[\"PATH=/usr/bin\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_environment_mapping_must_be_a_mapping",
+          "line": 158
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 271,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [
+        "source"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_internal_test_profile_adds_only_the_non_sensitive_probe_path",
+          "line": 264
+        }
+      ]
+    },
+    {
+      "path": "tests/test_b09_process_env_isolation.py",
+      "line": 272,
+      "callee": "child_process_environment",
+      "keywords": {
+        "profile": "\"internal_test\""
+      },
+      "positional_arguments": [
+        "source"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_internal_test_profile_adds_only_the_non_sensitive_probe_path",
+          "line": 264
+        }
+      ]
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "line": 48,
+      "callee": "SubprocessAdapter",
+      "keywords": {},
+      "positional_arguments": [
+        "\"process-provider\"",
+        "[sys.executable, \"-c\", code]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_subprocess_adapter_returns_bound_receipt",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "line": 56,
+      "callee": "SubprocessAdapter",
+      "keywords": {},
+      "positional_arguments": [
+        "\"process-provider\"",
+        "[sys.executable, \"-c\", \"print('not-json')\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_subprocess_malformed_output_becomes_unknown",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "line": 65,
+      "callee": "SubprocessAdapter",
+      "keywords": {},
+      "positional_arguments": [
+        "\"process-provider\"",
+        "[sys.executable, \"-c\", code]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_subprocess_timeout_becomes_unknown",
+          "line": 62
+        }
+      ]
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "line": 74,
+      "callee": "SubprocessAdapter",
+      "keywords": {},
+      "positional_arguments": [
+        "\"process-provider\"",
+        "[sys.executable, \"-c\", code]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_subprocess_output_limit_becomes_unknown",
+          "line": 71
+        }
+      ]
+    },
+    {
+      "path": "tests/test_m6_process_adapter.py",
+      "line": 84,
+      "callee": "SubprocessAdapter",
+      "keywords": {},
+      "positional_arguments": [
+        "\"process-provider\"",
+        "[sys.executable, \"-c\", code, \"literal;not;a;shell;command\"]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_subprocess_command_is_not_shell_interpolated",
+          "line": 80
+        }
+      ]
+    },
+    {
+      "path": "tests/test_pcb_eda_adapter.py",
+      "line": 62,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "request"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_adapter_runs_schematic_phase_and_validates_phase_receipt",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "path": "tests/test_pcb_eda_adapter.py",
+      "line": 89,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "request"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_adapter_rejects_pass_receipt_if_provider_exits_nonzero",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "path": "tests/test_pcb_eda_adapter.py",
+      "line": 109,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "request"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_adapter_blocks_missing_schematic_receipt",
+          "line": 92
+        }
+      ]
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 106,
+      "callee": "run_bounded",
+      "keywords": {
+        "env": "None",
+        "env_profile": "\"internal_test\""
+      },
+      "positional_arguments": [
+        "[sys.executable, sandbox[\"probe\"]]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_run_bounded_inherits_secrets",
+          "line": 103
+        }
+      ]
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 127,
+      "callee": "run_bounded",
+      "keywords": {
+        "env": "explicit",
+        "env_profile": "\"internal_test\""
+      },
+      "positional_arguments": [
+        "[sys.executable, sandbox[\"probe\"]]"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_run_bounded_scrubs_explicit_environment",
+          "line": 122
+        }
+      ]
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 142,
+      "callee": "SubprocessAdapter",
+      "keywords": {
+        "env_profile": "\"internal_test\""
+      },
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_site1_subprocess_adapter",
+          "line": 139
+        }
+      ]
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 322,
+      "callee": "KicadAdapter",
+      "keywords": {
+        "env_profile": "\"internal_test\""
+      },
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_kicad_cli_child_environment_is_scrubbed",
+          "line": 306
+        }
+      ]
+    },
+    {
+      "path": "tests/wip/test_audit_p0_secret_leakage.py",
+      "line": 371,
+      "callee": "run_kit",
+      "keywords": {
+        "env_profile": "\"internal_test\""
+      },
+      "positional_arguments": [
+        "request"
+      ],
+      "context": [
+        {
+          "type": "function",
+          "name": "test_pcb_eda_kit_child_environment_is_scrubbed",
+          "line": 335
+        }
+      ]
+    },
+    {
+      "path": "scripts/check_minimind_capability.py",
+      "line": 31,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "main",
+          "line": 21
+        }
+      ]
+    },
+    {
+      "path": "scripts/product_e2e_durable_crash_recovery.py",
+      "line": 123,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "main",
+          "line": 111
+        }
+      ]
+    },
+    {
+      "path": "scripts/run_3_workload_conformance.py",
+      "line": 30,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "run_one",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "path": "scripts/run_pcb_eda_durable.py",
+      "line": 136,
+      "callee": "run_kit",
+      "keywords": {},
+      "positional_arguments": [
+        "req"
+      ],
+      "context": [
+        {
+          "type": "class",
+          "name": "PcbExecutor",
+          "line": 95
+        },
+        {
+          "type": "function",
+          "name": "act",
+          "line": 106
+        }
+      ]
+    },
+    {
+      "path": "scripts/run_pcb_eda_schematic_durable.py",
+      "line": 52,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "workload_identity",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "path": "scripts/run_pcb_eda_schematic_durable.py",
+      "line": 118,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "class",
+          "name": "Executor",
+          "line": 98
+        },
+        {
+          "type": "function",
+          "name": "act",
+          "line": 108
+        }
+      ]
+    },
+    {
+      "path": "scripts/ci_repair_run_trusted_tests.py",
+      "line": 150,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "main",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "path": "scripts/ci_repair_run_trusted_tests.py",
+      "line": 176,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "main",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "path": "scripts/run_workload_adapter.py",
+      "line": 221,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "main",
+          "line": 110
+        }
+      ]
+    },
+    {
+      "path": "scripts/test_audit_gate.py",
+      "line": 41,
+      "callee": "child_process_environment",
+      "keywords": {},
+      "positional_arguments": [],
+      "context": [
+        {
+          "type": "function",
+          "name": "git_files",
+          "line": 36
+        }
+      ]
+    }
+  ],
+  "profile_reference_index": [
+    {
+      "path": "adapters/bounded_process.py",
+      "name": "env_profile",
+      "line": 437,
+      "context": [
+        {
+          "type": "function",
+          "name": "run_bounded",
+          "line": 415
+        }
+      ]
+    },
+    {
+      "path": "adapters/process.py",
+      "name": "env_profile",
+      "line": 30,
+      "context": [
+        {
+          "type": "class",
+          "name": "SubprocessAdapter",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "path": "adapters/process.py",
+      "name": "env_profile",
+      "line": 62,
+      "context": [
+        {
+          "type": "class",
+          "name": "SubprocessAdapter",
+          "line": 23
+        },
+        {
+          "type": "function",
+          "name": "execute",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "path": "adapters/process.py",
+      "name": "env_profile",
+      "line": 61,
+      "context": [
+        {
+          "type": "class",
+          "name": "SubprocessAdapter",
+          "line": 23
+        },
+        {
+          "type": "function",
+          "name": "execute",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "name": "env_profile",
+      "line": 216,
+      "context": [
+        {
+          "type": "function",
+          "name": "run_kit",
+          "line": 187
+        }
+      ]
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "name": "env_profile",
+      "line": 254,
+      "context": [
+        {
+          "type": "function",
+          "name": "_run_bound",
+          "line": 221
+        }
+      ]
+    },
+    {
+      "path": "adapters/pcb_eda/adapter.py",
+      "name": "env_profile",
+      "line": 253,
+      "context": [
+        {
+          "type": "function",
+          "name": "_run_bound",
+          "line": 221
+        }
+      ]
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "name": "env_profile",
+      "line": 63,
+      "context": [
+        {
+          "type": "class",
+          "name": "KicadAdapter",
+          "line": 51
+        }
+      ]
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "name": "env_profile",
+      "line": 173,
+      "context": [
+        {
+          "type": "class",
+          "name": "KicadAdapter",
+          "line": 51
+        },
+        {
+          "type": "function",
+          "name": "execute",
+          "line": 95
+        }
+      ]
+    },
+    {
+      "path": "adapters/kicad/adapter.py",
+      "name": "env_profile",
+      "line": 172,
+      "context": [
+        {
+          "type": "class",
+          "name": "KicadAdapter",
+          "line": 51
+        },
+        {
+          "type": "function",
+          "name": "execute",
+          "line": 95
+        }
+      ]
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "name": "env_profile",
+      "line": 197,
+      "context": [
+        {
+          "type": "class",
+          "name": "GatewayCLITransport",
+          "line": 176
+        },
+        {
+          "type": "function",
+          "name": "__init__",
+          "line": 184
+        }
+      ]
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "name": "env_profile",
+      "line": 197,
+      "context": [
+        {
+          "type": "class",
+          "name": "GatewayCLITransport",
+          "line": 176
+        },
+        {
+          "type": "function",
+          "name": "__init__",
+          "line": 184
+        }
+      ]
+    },
+    {
+      "path": "core/gateway_effect_adapter.py",
+      "name": "env_profile",
+      "line": 201,
+      "context": [
+        {
+          "type": "class",
+          "name": "GatewayCLITransport",
+          "line": 176
+        },
+        {
+          "type": "function",
+          "name": "request",
+          "line": 199
+        }
+      ]
+    }
+  ],
+  "tests_executed": false,
+  "workloads_executed": false,
+  "aios_child_workloads_spawned": false,
+  "source_modified": false,
+  "commit_or_push_performed": false,
+  "security_promotion": "BLOCKED",
+  "result": "REVIEW_REQUIRED",
+  "limitations": [
+    "AST inspection is not complete interprocedural data-flow analysis.",
+    "Same-function lexical tracing does not prove runtime value provenance.",
+    "Dynamic dispatch, reflection, decorators and generated code may evade discovery.",
+    "A constructor call site does not by itself establish who is authorized to invoke it.",
+    "A missing textual source reference does not prove that external input cannot influence a value.",
+    "No adversarial workload or runtime authorization test was executed.",
+    "The report does not establish production reachability."
+  ],
+  "report_sha256": "23de93eac2dd1d68e3c18d6a6d6567bb68a603aefd16dde2f569991ed011cdfd"
+}
